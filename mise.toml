@@ -3,3 +3,22 @@ node = "24"
 pnpm = "latest"
 uv = "latest"
 "pipx:platformio" = "latest"
+
+[tasks."test:web"]
+description = "Web unit tests, typecheck and Playwright E2E"
+dir = "web"
+run = ["pnpm check", "pnpm test", "pnpm e2e"]
+
+[tasks."test:fw"]
+description = "Firmware native tests, including the touch E2E"
+dir = "firmware"
+run = "pio test -e native"
+
+[tasks.test]
+description = "Everything: shared scenarios run on both web and firmware"
+depends = ["test:web", "test:fw"]
+
+[tasks.dev]
+description = "Run the Svelte PoC"
+dir = "web"
+run = "pnpm dev"
