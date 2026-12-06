@@ -1,10 +1,12 @@
 // Arduino shell for the CYD (ESP32-2432S028R). All behavior lives in lib/pomodoro_core.
-// This file only wires hardware: touch in, display + LED out, millis() as the clock.
+// This file only wires hardware: touch in, display + LED + backlight out, flash storage, millis() as the clock.
 #include <Arduino.h>
+#include <Preferences.h>
 #include <SPI.h>
 #include <XPT2046_Touchscreen.h>
 
 #include "app.h"
+#include "backlight.h"
 #include "renderer.h"
 #include "tap.h"
 
@@ -19,25 +21,70 @@ constexpr int kTouchMiso = 39;
 constexpr int kLedR = 4;  // active low
 constexpr int kLedG = 16;
 constexpr int kLedB = 17;
+constexpr int kBacklight = 21;
+constexpr int kLdr = 34;
 }  // namespace pins
 
-// Raw XPT2046 range for landscape (rotation 1). Calibrate from the "raw=" serial log if taps land off.
+// Raw XPT2046 range for landscape (rotation 1). Calibrate from the "touch raw=" serial log if taps land off.
 constexpr int kRawXMin = 200, kRawXMax = 3700;
 constexpr int kRawYMin = 240, kRawYMax = 3800;
 
+constexpr uint8_t kBacklightChannel = 1;
+constexpr uint32_t kLdrPeriodMs = 100;
+constexpr uint32_t kLdrLogPeriodMs = 5000;
+
+// Raw LDR readings for a bright and a dark room. Check the "ldr=" serial log, then adjust.
+// Backlight handles either wiring: the "bright" value may be below the "dark" one.
+#ifndef LDR_BRIGHT_RAW
+#define LDR_BRIGHT_RAW 300
+#endif
+#ifndef LDR_DARK_RAW
+#define LDR_DARK_RAW 3000
+#endif
+
 SPIClass touchSpi(VSPI);
 XPT2046_Touchscreen touch(pins::kTouchCs, pins::kTouchIrq);
+Preferences prefs;
 Renderer renderer;
 App app;
 TapDetector taps;
+Backlight backlight;
 Phase lastPhase = Phase::Idle;
 bool lastRunning = false;
 bool wasPressed = false;  // logs raw coordinates once per touch, for calibration
+bool swallowTap = false;  // a touch that woke the screen must not press a button
+uint8_t lastLevel = 255;
+uint32_t lastLdrAt = 0;
+uint32_t lastLdrLogAt = 0;
 
 void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
   digitalWrite(pins::kLedG, led == Led::Green ? LOW : HIGH);
   digitalWrite(pins::kLedB, HIGH);
+}
+
+Config loadConfig() {
+  const Config defaults;
+  Config c;
+  c.focus = prefs.getUInt("focus", defaults.focus);
+  c.shortBreak = prefs.getUInt("short", defaults.shortBreak);
+  c.longBreak = prefs.getUInt("long", defaults.longBreak);
+  c.rounds = prefs.getUChar("rounds", defaults.rounds);
+  return sanitized(c);  // never trust flash contents
+}
+
+void saveConfig(const Config& c) {
+  prefs.putUInt("focus", c.focus);
+  prefs.putUInt("short", c.shortBreak);
+  prefs.putUInt("long", c.longBreak);
+  prefs.putUChar("rounds", c.rounds);
+  Serial.printf("config saved: focus=%us short=%us long=%us rounds=%u\n", c.focus, c.shortBreak, c.longBreak, c.rounds);
+}
+
+void setBacklight(uint8_t level) {
+  if (level == lastLevel) return;
+  lastLevel = level;
+  ledcWrite(kBacklightChannel, level);
 }
 
 void setup() {
@@ -50,11 +97,26 @@ void setup() {
   pinMode(pins::kLedB, OUTPUT);
   setLed(Led::Off);
 
+  prefs.begin("pomodoro", false);
+  app = App(loadConfig());
+
   touchSpi.begin(pins::kTouchClk, pins::kTouchMiso, pins::kTouchMosi, pins::kTouchCs);
   touch.begin(touchSpi);
   touch.setRotation(1);
 
-  renderer.begin(app.config());
+  renderer.begin();  // TFT_eSPI switches the backlight pin on; PWM takes over below
+  ledcSetup(kBacklightChannel, 5000, 8);
+  ledcAttachPin(pins::kBacklight, kBacklightChannel);
+  ledcWrite(kBacklightChannel, 255);
+
+  Backlight::Params bp;
+  bp.ldrBright = LDR_BRIGHT_RAW;
+  bp.ldrDark = LDR_DARK_RAW;
+  backlight = Backlight(bp);
+  backlight.touch(millis());
+  analogSetPinAttenuation(pins::kLdr, ADC_11db);
+  backlight.sampleLdr(analogRead(pins::kLdr));
+
   Serial.println("ready");
 }
 
@@ -65,27 +127,49 @@ void loop() {
   int x = 0, y = 0;
   if (pressed) {
     const TS_Point p = touch.getPoint();
-    if (!wasPressed) Serial.printf("touch raw=%d,%d z=%d\n", p.x, p.y, p.z);
     x = constrain(map(p.x, kRawXMin, kRawXMax, 0, kScreenW - 1), 0, kScreenW - 1);
     y = constrain(map(p.y, kRawYMin, kRawYMax, 0, kScreenH - 1), 0, kScreenH - 1);
+    if (!wasPressed) {
+      Serial.printf("touch raw=%d,%d z=%d\n", p.x, p.y, p.z);
+      swallowTap = backlight.asleep(now, app.state().running);
+    }
+    backlight.touch(now);
   }
-
   wasPressed = pressed;
 
   int tapX = 0, tapY = 0;
   if (taps.update(pressed, x, y, now, tapX, tapY)) {
-    const Event event = app.onTouch(tapX, tapY, now);
-    Serial.printf("tap x=%d y=%d event=%d\n", tapX, tapY, static_cast<int>(event));
+    if (swallowTap) {
+      swallowTap = false;
+      Serial.println("tap woke the screen");
+    } else {
+      const Tap tap = app.onTouch(tapX, tapY, now);
+      Serial.printf("tap x=%d y=%d event=%d action=%d\n", tapX, tapY, static_cast<int>(tap.event), static_cast<int>(tap.action));
+    }
   }
 
   app.tick(now);
+  if (app.takeConfigChanged()) saveConfig(app.config());
+
   const View view = app.view(now);
   if (view.phase != lastPhase || view.running != lastRunning) {
     Serial.printf("phase=%s running=%d time=%s\n", phaseName(view.phase), view.running, view.timeText);
     lastPhase = view.phase;
     lastRunning = view.running;
   }
+
+  if (now - lastLdrAt >= kLdrPeriodMs) {
+    lastLdrAt = now;
+    const int raw = analogRead(pins::kLdr);
+    backlight.sampleLdr(raw);
+    if (now - lastLdrLogAt >= kLdrLogPeriodMs) {
+      lastLdrLogAt = now;
+      Serial.printf("ldr=%d backlight=%u\n", raw, backlight.level(now, view.running));
+    }
+  }
+  setBacklight(backlight.level(now, view.running));
+
   setLed(view.led);
-  renderer.render(view, app.config());
+  renderer.render(view);
   delay(5);
 }

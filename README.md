@@ -40,6 +40,14 @@ The `cyd` environment in `firmware/platformio.ini` holds the pin map and the pan
 If the screen is white or has wrong colors, try `-DTFT_INVERSION_ON`, or `-DST7789_DRIVER` instead of `-DILI9341_2_DRIVER`.
 If taps land in the wrong place, change `kRawXMin/kRawXMax/kRawYMin/kRawYMax` in `firmware/src/main.cpp`.
 
+## Phase 2 features
+
+- Settings screen (SET button, only in IDLE): focus, short break, long break, rounds. Saved on BACK (browser `localStorage` on the web, flash `Preferences` on the board).
+- Backlight follows the room light (LDR on pin 34), dims after 30 s without a touch, and turns off after 2 minutes if the timer is not running. A touch that wakes a dark screen does not press a button.
+- No tap sound: this board has no speaker.
+
+If the backlight level looks wrong, read the `ldr=` lines in the serial log and set `LDR_BRIGHT_RAW` and `LDR_DARK_RAW` in `firmware/src/main.cpp`.
+
 ## Not covered by tests
 
 The display driver, the touch calibration and the RGB LED pins. Only a person with the board can check these.

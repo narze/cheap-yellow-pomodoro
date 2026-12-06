@@ -2,6 +2,9 @@
 
 #include <TFT_eSPI.h>
 
+#include <stdio.h>
+#include <string.h>
+
 #include "app.h"
 
 using namespace pomodoro;
@@ -13,6 +16,7 @@ constexpr uint16_t kBlack = TFT_BLACK;
 constexpr uint16_t kTrack = 0x2124;   // dark grey
 constexpr uint16_t kButtonFill = 0x10A2;
 constexpr uint16_t kButtonEdge = 0x39E7;
+constexpr uint16_t kHint = 0x9CF3;  // light grey
 
 uint16_t accentFor(Led led) {
   switch (led) {
@@ -22,25 +26,36 @@ uint16_t accentFor(Led led) {
   }
 }
 
-void drawButton(const Rect& r, const char* text, uint16_t edge, uint16_t textColor) {
+void drawButton(const Rect& r, const char* text, uint16_t edge, uint16_t textColor, int font) {
   tft.fillRoundRect(r.x, r.y, r.w, r.h, 8, kButtonFill);
   tft.drawRoundRect(r.x, r.y, r.w, r.h, 8, edge);
   tft.drawRoundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 7, edge);
   tft.setTextColor(textColor, kButtonFill);
   tft.setTextDatum(MC_DATUM);
   tft.setTextPadding(0);
-  tft.drawString(text, r.x + r.w / 2, r.y + r.h / 2, 2);
+  tft.drawString(text, r.x + r.w / 2, r.y + r.h / 2, font);
 }
 }  // namespace
 
-void Renderer::begin(const Config&) {
+void Renderer::begin() {
   tft.init();
   tft.setRotation(1);  // landscape 320x240
   tft.fillScreen(kBlack);
   first_ = true;
 }
 
-void Renderer::render(const View& view, const Config& config) {
+void Renderer::render(const View& view) {
+  if (view.screen != screen_) {
+    screen_ = view.screen;
+    tft.fillScreen(kBlack);
+    first_ = true;  // every part of the new screen must be drawn
+  }
+  if (view.screen == Screen::Settings) renderSettings(view);
+  else renderTimer(view);
+  first_ = false;
+}
+
+void Renderer::renderTimer(const View& view) {
   const uint16_t accent = accentFor(view.led);
   const bool accentChanged = first_ || accent != accent_;
 
@@ -58,16 +73,71 @@ void Renderer::render(const View& view, const Config& config) {
     drawLabel(view, accent);
     label_ = view.label;
   }
-  if (accentChanged || completed_ != view.completed) {
-    drawDots(view, config, accent);
+  if (accentChanged || completed_ != view.completed || roundsTotal_ != view.roundsTotal) {
+    drawDots(view, accent);
     completed_ = view.completed;
+    roundsTotal_ = view.roundsTotal;
   }
   if (accentChanged || toggle_ != view.toggleLabel) {
     drawButtons(view, accent);
     toggle_ = view.toggleLabel;
   }
+  const int gear = view.phase == Phase::Idle ? 1 : 0;
+  if (first_ || gear != gearShown_) {
+    drawGear(gear == 1);
+    gearShown_ = gear;
+  }
   accent_ = accent;
-  first_ = false;
+}
+
+void Renderer::renderSettings(const View& view) {
+  const uint8_t values[4] = {view.focusMin, view.shortMin, view.longMin, view.roundsTotal};
+  if (first_) {
+    tft.setTextColor(kHint, kBlack);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextPadding(0);
+    tft.drawString("SETTINGS", kScreenW / 2, 16, 2);
+
+    static const char* const kTitles[4] = {"Focus", "Short break", "Long break", "Rounds"};
+    static const Button kMinus[4] = {Button::FocusDec, Button::ShortDec, Button::LongDec, Button::RoundsDec};
+    static const Button kPlus[4] = {Button::FocusInc, Button::ShortInc, Button::LongInc, Button::RoundsInc};
+    for (int i = 0; i < 4; i++) {
+      const Rect row = buttonRect(kMinus[i]);
+      tft.setTextColor(TFT_WHITE, kBlack);
+      tft.setTextDatum(ML_DATUM);
+      tft.drawString(kTitles[i], 16, row.y + row.h / 2, 2);
+      drawButton(row, "-", kButtonEdge, TFT_WHITE, 4);
+      drawButton(buttonRect(kPlus[i]), "+", kButtonEdge, TFT_WHITE, 4);
+    }
+    drawButton(kBackRect, "BACK", tft.color565(255, 255, 255), TFT_WHITE, 2);
+    for (uint8_t& v : shown_) v = 255;
+  }
+
+  static const Button kMinus[4] = {Button::FocusDec, Button::ShortDec, Button::LongDec, Button::RoundsDec};
+  static const Button kPlus[4] = {Button::FocusInc, Button::ShortInc, Button::LongInc, Button::RoundsInc};
+  for (int i = 0; i < 4; i++) {
+    if (shown_[i] == values[i]) continue;
+    const Rect minus = buttonRect(kMinus[i]);
+    const Rect plus = buttonRect(kPlus[i]);
+    const int x0 = minus.x + minus.w;
+    char text[12];
+    if (i == 3) snprintf(text, sizeof(text), "%u", values[i]);
+    else snprintf(text, sizeof(text), "%u min", values[i]);
+    tft.setTextColor(TFT_WHITE, kBlack);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextPadding(plus.x - x0);
+    tft.drawString(text, (x0 + plus.x) / 2, minus.y + minus.h / 2, 2);
+    tft.setTextPadding(0);
+    shown_[i] = values[i];
+  }
+}
+
+void Renderer::drawGear(bool show) {
+  if (!show) {
+    tft.fillRect(kGearRect.x, kGearRect.y, kGearRect.w, kGearRect.h, kBlack);
+    return;
+  }
+  drawButton(kGearRect, "SET", kButtonEdge, kHint, 2);
 }
 
 void Renderer::drawRing(const View& view, uint16_t accent) {
@@ -106,17 +176,18 @@ void Renderer::drawLabel(const View& view, uint16_t accent) {
   tft.setTextPadding(0);
 }
 
-void Renderer::drawDots(const View& view, const Config& config, uint16_t accent) {
+void Renderer::drawDots(const View& view, uint16_t accent) {
   tft.fillRect(0, 166, kScreenW, 20, kBlack);
-  for (int i = 0; i < config.rounds; i++) {
-    const int x = kScreenW / 2 + static_cast<int>((i - (config.rounds - 1) / 2.0f) * 18);
+  for (int i = 0; i < view.roundsTotal; i++) {
+    const int x = kScreenW / 2 + static_cast<int>((i - (view.roundsTotal - 1) / 2.0f) * 18);
     if (i < view.completed) tft.fillCircle(x, 176, 5, accent);
     else tft.drawCircle(x, 176, 5, accent);
   }
 }
 
 void Renderer::drawButtons(const View& view, uint16_t accent) {
-  drawButton(kResetRect, "RESET", kButtonEdge, TFT_WHITE);
-  drawButton(kToggleRect, view.toggleLabel, accent, accent);
-  drawButton(kSkipRect, "SKIP", kButtonEdge, TFT_WHITE);
+  const uint16_t toggleText = view.led == Led::Off ? static_cast<uint16_t>(TFT_WHITE) : accent;  // grey idle accent is too dim for text
+  drawButton(kResetRect, "RESET", kButtonEdge, TFT_WHITE, 2);
+  drawButton(kToggleRect, view.toggleLabel, accent, toggleText, 2);
+  drawButton(kSkipRect, "SKIP", kButtonEdge, TFT_WHITE, 2);
 }
