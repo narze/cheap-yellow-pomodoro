@@ -158,11 +158,11 @@ void Renderer::renderStats(const StatsView& stats) {
 
   char big[8];
   snprintf(big, sizeof(big), "%u", stats.hasDate ? stats.today : stats.total);
-  tft.setFreeFont(&FreeSansBold24pt7b);
+  tft.setFreeFont(&FreeSansBold18pt7b);
   tft.setTextColor(TFT_WHITE, kBlack);
-  tft.drawString(big, kScreenW / 2, 54);
+  tft.drawString(big, kScreenW / 2, 50);
   tft.setTextColor(kHint, kBlack);
-  tft.drawString(stats.hasDate && stats.today != 1 ? "pomodoros" : (stats.hasDate ? "pomodoro" : "pomodoros"), kScreenW / 2, 92, 2);
+  tft.drawString(stats.hasDate && stats.today != 1 ? "pomodoros" : (stats.hasDate ? "pomodoro" : "pomodoros"), kScreenW / 2, 80, 2);
 
   if (stats.hasDate) {
     constexpr int kBars = DailyStats::kDays;
