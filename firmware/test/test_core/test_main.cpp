@@ -538,3 +538,81 @@ TEST_CASE("App shows the clock text only in IDLE on the timer screen") {
   app.setClockText("");
   CHECK(strcmp(app.view(100).clockText, "") == 0);
 }
+
+#include <ArduinoJson.h>
+
+#include "remote.h"
+
+TEST_CASE("parseRemoteCommand maps the four timer commands and rejects the rest") {
+  Event e = Event::None;
+  CHECK(parseRemoteCommand("start", e));
+  CHECK(e == Event::Start);
+  CHECK(parseRemoteCommand("pause", e));
+  CHECK(e == Event::Pause);
+  CHECK(parseRemoteCommand("reset", e));
+  CHECK(e == Event::Reset);
+  CHECK(parseRemoteCommand("skip", e));
+  CHECK(e == Event::Skip);
+  e = Event::None;
+  CHECK_FALSE(parseRemoteCommand("tick", e));   // internal event, not a command
+  CHECK_FALSE(parseRemoteCommand("START", e));  // exact lower case only
+  CHECK_FALSE(parseRemoteCommand("", e));
+  CHECK_FALSE(parseRemoteCommand(nullptr, e));
+  CHECK(e == Event::None);
+}
+
+TEST_CASE("tokenMatches needs a non-empty equal token") {
+  CHECK(tokenMatches("s3cret", "s3cret"));
+  CHECK_FALSE(tokenMatches("s3cret", "s3cres"));
+  CHECK_FALSE(tokenMatches("s3cret", "s3cret2"));
+  CHECK_FALSE(tokenMatches("s3cret", "s3cre"));
+  CHECK_FALSE(tokenMatches("s3cret", ""));
+  CHECK_FALSE(tokenMatches("s3cret", nullptr));
+  CHECK_FALSE(tokenMatches("", ""));  // a missing token never opens the door
+  CHECK_FALSE(tokenMatches(nullptr, "x"));
+}
+
+TEST_CASE("status JSON describes the timer and the pomodoro count") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(19676);
+  char buf[256];
+
+  size_t n = buildStatusJson(app, 0, buf, sizeof(buf));
+  REQUIRE(n > 0);
+  JsonDocument doc;
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(strcmp(doc["phase"], "IDLE") == 0);
+  CHECK(doc["running"] == false);
+  CHECK(strcmp(doc["timeText"], "00:03") == 0);
+  CHECK(strcmp(doc["label"], "READY") == 0);
+  CHECK(strcmp(doc["toggleLabel"], "START") == 0);
+  CHECK(doc["round"] == 1);
+  CHECK(doc["roundsTotal"] == 2);
+  CHECK(doc["pomodoros"] == 0);
+  CHECK(strcmp(doc["screen"], "timer") == 0);
+
+  app.handle(Event::Start, 0);
+  n = buildStatusJson(app, 1000, buf, sizeof(buf));
+  REQUIRE(n > 0);
+  doc.clear();
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(strcmp(doc["phase"], "FOCUS") == 0);
+  CHECK(doc["running"] == true);
+  CHECK(strcmp(doc["timeText"], "00:02") == 0);
+  CHECK(doc["remainingMs"] == 2000);
+  CHECK(doc["totalMs"] == 3000);
+  CHECK(strcmp(doc["toggleLabel"], "PAUSE") == 0);
+
+  app.tick(3000);  // focus ends by itself: one pomodoro
+  buildStatusJson(app, 3000, buf, sizeof(buf));
+  doc.clear();
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(doc["pomodoros"] == 1);
+  CHECK(strcmp(doc["label"], "SHORT BREAK") == 0);
+}
+
+TEST_CASE("status JSON reports false when the buffer is too small") {
+  App app;
+  char tiny[16];
+  CHECK(buildStatusJson(app, 0, tiny, sizeof(tiny)) == 0);
+}
