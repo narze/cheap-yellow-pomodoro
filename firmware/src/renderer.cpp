@@ -44,13 +44,14 @@ void Renderer::begin() {
   first_ = true;
 }
 
-void Renderer::render(const View& view) {
+void Renderer::render(const View& view, const StatsView& stats) {
   if (view.screen != screen_) {
     screen_ = view.screen;
     tft.fillScreen(kBlack);
     first_ = true;  // every part of the new screen must be drawn
   }
   if (view.screen == Screen::Settings) renderSettings(view);
+  else if (view.screen == Screen::Stats) renderStats(stats);
   else renderTimer(view);
   first_ = false;
 }
@@ -85,6 +86,7 @@ void Renderer::renderTimer(const View& view) {
   const int gear = view.phase == Phase::Idle ? 1 : 0;
   if (first_ || gear != gearShown_) {
     drawGear(gear == 1);
+    drawStatsButton(gear == 1);
     gearShown_ = gear;
   }
   accent_ = accent;
@@ -130,6 +132,65 @@ void Renderer::renderSettings(const View& view) {
     tft.setTextPadding(0);
     shown_[i] = values[i];
   }
+}
+
+void Renderer::drawStatsButton(bool show) {
+  if (!show) {
+    tft.fillRect(kStatsRect.x, kStatsRect.y, kStatsRect.w, kStatsRect.h, kBlack);
+    return;
+  }
+  drawButton(kStatsRect, "STATS", kButtonEdge, kHint, 1);
+}
+
+void Renderer::renderStats(const StatsView& stats) {
+  uint32_t key = stats.today * 31u + stats.total * 7u + (stats.hasDate ? 1u : 0u) + static_cast<uint32_t>(stats.lastWeekday) * 3u;
+  for (uint16_t c : stats.week) key = key * 131u + c;
+  if (!first_ && key == statsKey_) return;
+  statsKey_ = key;
+
+  tft.fillScreen(kBlack);
+  const uint16_t accent = tft.color565(255, 90, 54);
+
+  tft.setTextColor(kHint, kBlack);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(0);
+  tft.drawString(stats.hasDate ? "TODAY" : "TOTAL (NO CLOCK)", kScreenW / 2, 14, 2);
+
+  char big[8];
+  snprintf(big, sizeof(big), "%u", stats.hasDate ? stats.today : stats.total);
+  tft.setFreeFont(&FreeSansBold24pt7b);
+  tft.setTextColor(TFT_WHITE, kBlack);
+  tft.drawString(big, kScreenW / 2, 54);
+  tft.setTextColor(kHint, kBlack);
+  tft.drawString(stats.hasDate && stats.today != 1 ? "pomodoros" : (stats.hasDate ? "pomodoro" : "pomodoros"), kScreenW / 2, 92, 2);
+
+  if (stats.hasDate) {
+    constexpr int kBars = DailyStats::kDays;
+    constexpr int kBarW = 28, kGap = 12, kBase = 168, kMaxH = 50;
+    const int x0 = (kScreenW - (kBars * kBarW + (kBars - 1) * kGap)) / 2;
+    uint16_t maxCount = 0;
+    for (uint16_t c : stats.week) if (c > maxCount) maxCount = c;
+    static const char* const kDays[7] = {"M", "T", "W", "T", "F", "S", "S"};
+    for (int i = 0; i < kBars; i++) {
+      const int x = x0 + i * (kBarW + kGap);
+      const int h = barHeight(stats.week[i], maxCount, kMaxH);
+      const bool isToday = i == kBars - 1;
+      tft.drawFastHLine(x, kBase, kBarW, kButtonEdge);
+      if (h > 0) tft.fillRect(x, kBase - h, kBarW, h, isToday ? accent : kButtonEdge);
+      if (stats.week[i] > 0) {
+        char n[6];
+        snprintf(n, sizeof(n), "%u", stats.week[i]);
+        tft.setTextColor(TFT_WHITE, kBlack);
+        tft.setTextDatum(BC_DATUM);
+        tft.drawString(n, x + kBarW / 2, kBase - h - 1, 1);
+      }
+      const int weekday = ((stats.lastWeekday - (kBars - 1 - i)) % 7 + 7) % 7;
+      tft.setTextColor(isToday ? TFT_WHITE : kHint, kBlack);
+      tft.setTextDatum(TC_DATUM);
+      tft.drawString(kDays[weekday], x + kBarW / 2, kBase + 4, 1);
+    }
+  }
+  drawButton(kBackRect, "BACK", tft.color565(255, 255, 255), TFT_WHITE, 2);
 }
 
 void Renderer::drawGear(bool show) {

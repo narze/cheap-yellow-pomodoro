@@ -3,12 +3,23 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <SPI.h>
+#include <WiFi.h>
 #include <XPT2046_Touchscreen.h>
+#include <time.h>
 
 #include "app.h"
 #include "backlight.h"
+#include "clocksync.h"
 #include "renderer.h"
+#include "stats.h"
 #include "tap.h"
+
+// Wi-Fi is optional. Copy src/secrets.h.example to src/secrets.h to get the date (NTP) for daily stats.
+// Without it the stats screen shows one total with no days.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#define HAVE_WIFI_SECRETS 1
+#endif
 
 using namespace pomodoro;
 
@@ -32,6 +43,8 @@ constexpr int kRawYMin = 240, kRawYMax = 3800;
 constexpr uint8_t kBacklightChannel = 1;
 constexpr uint32_t kLdrPeriodMs = 100;
 constexpr uint32_t kLdrLogPeriodMs = 5000;
+constexpr int32_t kTimezoneSeconds = 7 * 3600;  // Thailand (UTC+7), no daylight saving
+constexpr time_t kMinValidEpoch = 1700000000;   // any clock before Nov 2023 is not set yet
 
 // Raw LDR readings for a bright and a dark room. Check the "ldr=" serial log, then adjust.
 // Backlight handles either wiring: the "bright" value may be below the "dark" one.
@@ -48,6 +61,7 @@ Preferences prefs;
 Renderer renderer;
 App app;
 TapDetector taps;
+ClockSync clockSync;
 Backlight backlight;
 Phase lastPhase = Phase::Idle;
 bool lastRunning = false;
@@ -56,6 +70,7 @@ bool swallowTap = false;  // a touch that woke the screen must not press a butto
 uint8_t lastLevel = 255;
 uint32_t lastLdrAt = 0;
 uint32_t lastLdrLogAt = 0;
+uint32_t lastDayCheckAt = 0;
 
 void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
@@ -81,6 +96,57 @@ void saveConfig(const Config& c) {
   Serial.printf("config saved: focus=%us short=%us long=%us rounds=%u\n", c.focus, c.shortBreak, c.longBreak, c.rounds);
 }
 
+void loadStats() {
+  uint8_t blob[DailyStats::kBlobSize];
+  if (prefs.getBytesLength("stats") != sizeof(blob)) return;
+  prefs.getBytes("stats", blob, sizeof(blob));
+  Serial.printf("stats %s\n", app.loadStats(blob, sizeof(blob)) ? "loaded" : "ignored (bad data)");
+}
+
+void saveStats() {
+  uint8_t blob[DailyStats::kBlobSize];
+  app.stats().toBytes(blob);
+  prefs.putBytes("stats", blob, sizeof(blob));
+  Serial.printf("stats saved: day=%u today=%u\n", app.day(), app.stats().today(app.day()));
+}
+
+bool clockIsSet() { return time(nullptr) >= kMinValidEpoch; }
+
+// Wi-Fi is on only while it asks NTP for the time. The ESP32 keeps the clock after that.
+#ifdef HAVE_WIFI_SECRETS
+void runClockSync(uint32_t now) {
+  switch (clockSync.poll(now, clockIsSet())) {
+    case SyncAction::Begin:
+      Serial.println("clock sync: start");
+      WiFi.mode(WIFI_STA);
+      WiFi.begin(WIFI_SSID, WIFI_PASS);
+      configTime(kTimezoneSeconds, 0, "pool.ntp.org", "time.google.com");
+      break;
+    case SyncAction::Finish:
+      Serial.printf("clock sync: done, epoch=%ld\n", static_cast<long>(time(nullptr)));
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      break;
+    case SyncAction::Abort:
+      Serial.println("clock sync: timeout");
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      break;
+    case SyncAction::None:
+      break;
+  }
+}
+#endif
+
+void updateDay() {
+  if (!clockIsSet()) return;
+  const uint32_t day = dayFromEpoch(time(nullptr), kTimezoneSeconds);
+  if (day != app.day()) {
+    app.setDay(day);
+    Serial.printf("day=%u\n", day);
+  }
+}
+
 void setBacklight(uint8_t level) {
   if (level == lastLevel) return;
   lastLevel = level;
@@ -99,6 +165,7 @@ void setup() {
 
   prefs.begin("pomodoro", false);
   app = App(loadConfig());
+  loadStats();
 
   touchSpi.begin(pins::kTouchClk, pins::kTouchMiso, pins::kTouchMosi, pins::kTouchCs);
   touch.begin(touchSpi);
@@ -150,6 +217,14 @@ void loop() {
 
   app.tick(now);
   if (app.takeConfigChanged()) saveConfig(app.config());
+  if (app.takeStatsChanged()) saveStats();
+#ifdef HAVE_WIFI_SECRETS
+  runClockSync(now);
+#endif
+  if (now - lastDayCheckAt >= 1000) {
+    lastDayCheckAt = now;
+    updateDay();
+  }
 
   const View view = app.view(now);
   if (view.phase != lastPhase || view.running != lastRunning) {
@@ -170,6 +245,6 @@ void loop() {
   setBacklight(backlight.level(now, view.running));
 
   setLed(view.led);
-  renderer.render(view);
+  renderer.render(view, app.statsView());
   delay(5);
 }
