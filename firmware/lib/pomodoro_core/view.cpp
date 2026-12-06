@@ -20,15 +20,6 @@ void formatTime(uint32_t ms, char out[6]) {
 
 namespace {
 
-uint8_t completedRounds(const State& s, const Config& config) {
-  switch (s.phase) {
-    case Phase::Focus: return static_cast<uint8_t>(s.round - 1);
-    case Phase::ShortBreak: return s.round;
-    case Phase::LongBreak: return config.rounds;
-    default: return 0;
-  }
-}
-
 const char* labelFor(Phase phase) {
   switch (phase) {
     case Phase::Focus: return "FOCUS";

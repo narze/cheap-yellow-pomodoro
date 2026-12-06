@@ -1,0 +1,135 @@
+{
+  "name": "reset keeps finished rounds, a second reset in IDLE clears them",
+  "config": {
+    "focus": 3,
+    "short": 1,
+    "long": 2,
+    "rounds": 3
+  },
+  "steps": [
+    {
+      "at": 0,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "round": 1
+      }
+    },
+    {
+      "at": 3000,
+      "expect": {
+        "phase": "SHORT_BREAK",
+        "round": 1,
+        "completed": 1
+      }
+    },
+    {
+      "at": 4000,
+      "expect": {
+        "phase": "FOCUS",
+        "round": 2,
+        "completed": 1
+      }
+    },
+    {
+      "at": 4500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "running": false,
+        "round": 2,
+        "completed": 1,
+        "remainingMs": 3000,
+        "toggleLabel": "START"
+      }
+    },
+    {
+      "at": 5000,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "running": true,
+        "round": 2,
+        "completed": 1,
+        "remainingMs": 3000
+      }
+    },
+    {
+      "at": 5500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "round": 2,
+        "completed": 1
+      }
+    },
+    {
+      "at": 5500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "round": 1,
+        "completed": 0
+      }
+    },
+    {
+      "at": 6000,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "round": 1,
+        "completed": 0
+      }
+    },
+    {
+      "at": 9000,
+      "expect": {
+        "phase": "SHORT_BREAK",
+        "round": 1,
+        "completed": 1
+      }
+    },
+    {
+      "at": 9500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "round": 2,
+        "completed": 1
+      }
+    },
+    {
+      "at": 10000,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "round": 2,
+        "completed": 1
+      }
+    },
+    {
+      "at": 14000,
+      "expect": {
+        "phase": "FOCUS",
+        "round": 3,
+        "completed": 2
+      }
+    },
+    {
+      "at": 17000,
+      "expect": {
+        "phase": "LONG_BREAK",
+        "completed": 3
+      }
+    },
+    {
+      "at": 17500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "round": 1,
+        "completed": 0
+      }
+    }
+  ]
+}

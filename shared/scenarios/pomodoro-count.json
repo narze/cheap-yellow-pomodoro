@@ -79,6 +79,7 @@
    "event": "RESET",
    "expect": {
     "phase": "IDLE",
+    "round": 2,
     "pomodoros": 2
    }
   },
@@ -86,13 +87,14 @@
    "at": 9000,
    "event": "START",
    "expect": {
-    "phase": "FOCUS"
+    "phase": "FOCUS",
+    "round": 2
    }
   },
   {
    "at": 12000,
    "expect": {
-    "phase": "SHORT_BREAK",
+    "phase": "LONG_BREAK",
     "pomodoros": 3
    }
   }

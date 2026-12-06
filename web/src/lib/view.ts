@@ -1,5 +1,5 @@
 // Derives what the screen shows from the state. Mirrors firmware/lib/pomodoro_core/view.
-import { phaseMs, type Config, type Phase, type State } from './pomodoro'
+import { completedRounds, phaseMs, type Config, type Phase, type State } from './pomodoro'
 
 export interface View {
   phase: Phase
@@ -27,19 +27,6 @@ export function formatTime(ms: number): string {
   const mm = String(Math.floor(total / 60)).padStart(2, '0')
   const ss = String(total % 60).padStart(2, '0')
   return `${mm}:${ss}`
-}
-
-function completedRounds(state: State, config: Config): number {
-  switch (state.phase) {
-    case 'FOCUS':
-      return state.round - 1
-    case 'SHORT_BREAK':
-      return state.round
-    case 'LONG_BREAK':
-      return config.rounds
-    default:
-      return 0
-  }
 }
 
 export function buildView(state: State, now: number, config: Config): View {

@@ -23,6 +23,17 @@ uint32_t phaseMs(Phase phase, const Config& config) {
   }
 }
 
+uint8_t completedRounds(const State& s, const Config& config) {
+  switch (s.phase) {
+    case Phase::Focus: return static_cast<uint8_t>(s.round - 1);
+    case Phase::ShortBreak: return s.round;
+    case Phase::LongBreak: return config.rounds;
+    default:
+      // A rounds setting lowered since the reset: the old rounds no longer fit, so the cycle starts over.
+      return s.round > config.rounds ? 0 : static_cast<uint8_t>(s.round - 1);
+  }
+}
+
 bool reached(uint32_t now, uint32_t deadline) { return static_cast<int32_t>(now - deadline) >= 0; }
 
 namespace {
@@ -67,6 +78,15 @@ State skip(State s, uint32_t now, const Config& config) {
   return s;
 }
 
+// RESET: stop, but keep the finished rounds. A RESET that finds nothing to stop clears them.
+State reset(const State& s, const Config& config) {
+  State i = idle(s);
+  if (s.phase == Phase::Idle) return i;
+  const uint8_t done = completedRounds(s, config);
+  i.round = done >= config.rounds ? 1 : static_cast<uint8_t>(done + 1);
+  return i;
+}
+
 }  // namespace
 
 State reduce(const State& state, Event event, uint32_t now, const Config& config) {
@@ -74,9 +94,9 @@ State reduce(const State& state, Event event, uint32_t now, const Config& config
   switch (event) {
     case Event::Start:
       if (s.phase == Phase::Idle) {
+        s.round = static_cast<uint8_t>(completedRounds(s, config) + 1);  // before the phase changes
         s.phase = Phase::Focus;
         s.running = true;
-        s.round = 1;
         s.endsAt = now + phaseMs(Phase::Focus, config);
       } else if (!s.running) {
         s.running = true;
@@ -90,7 +110,7 @@ State reduce(const State& state, Event event, uint32_t now, const Config& config
       }
       return s;
     case Event::Reset:
-      return idle(s);
+      return reset(s, config);
     case Event::Skip:
       return skip(s, now, config);
     case Event::Tick:

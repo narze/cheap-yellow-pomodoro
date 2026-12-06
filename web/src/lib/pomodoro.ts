@@ -34,6 +34,28 @@ function idle(state: State): State {
   return { ...initialState(), focusDone: state.focusDone }
 }
 
+/** Rounds finished so far. In IDLE `round` is the next round to play, so it is round - 1. */
+export function completedRounds(state: State, config: Config): number {
+  switch (state.phase) {
+    case 'FOCUS':
+      return state.round - 1
+    case 'SHORT_BREAK':
+      return state.round
+    case 'LONG_BREAK':
+      return config.rounds
+    default:
+      // A rounds setting lowered since the reset: the old rounds no longer fit, so the cycle starts over.
+      return state.round > config.rounds ? 0 : state.round - 1
+  }
+}
+
+// RESET: stop, but keep the finished rounds. A RESET that finds nothing to stop clears them.
+function reset(state: State, config: Config): State {
+  if (state.phase === 'IDLE') return idle(state)
+  const done = completedRounds(state, config)
+  return { ...idle(state), round: done >= config.rounds ? 1 : done + 1 }
+}
+
 export function phaseMs(phase: Phase, config: Config): number {
   switch (phase) {
     case 'SHORT_BREAK':
@@ -89,7 +111,7 @@ export function reduce(state: State, event: PomodoroEvent, now: number, config: 
         return {
           phase: 'FOCUS',
           running: true,
-          round: 1,
+          round: completedRounds(s, config) + 1,
           endsAt: now + phaseMs('FOCUS', config),
           remaining: 0,
           focusDone: s.focusDone,
@@ -99,7 +121,7 @@ export function reduce(state: State, event: PomodoroEvent, now: number, config: 
     case 'PAUSE':
       return s.running ? { ...s, running: false, remaining: s.endsAt - now } : s
     case 'RESET':
-      return idle(s)
+      return reset(s, config)
     case 'SKIP':
       return skip(s, now, config)
   }

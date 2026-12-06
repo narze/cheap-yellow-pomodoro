@@ -57,7 +57,7 @@ inline void checkExpect(const pomodoro::View& v, JsonObjectConst expect) {
     INFO("expect key: " << key);
     if (key == "phase") CHECK(std::string(pomodoro::phaseName(v.phase)) == kv.value().as<std::string>());
     else if (key == "running") CHECK(v.running == kv.value().as<bool>());
-    else if (key == "round") CHECK(v.round == kv.value().as<int>());
+    else if (key == "round") { INFO("actual round " << int(v.round) << ", phase " << pomodoro::phaseName(v.phase)); CHECK(v.round == kv.value().as<int>()); }
     else if (key == "completed") CHECK(v.completed == kv.value().as<int>());
     else if (key == "remainingMs") CHECK(v.remainingMs == kv.value().as<uint32_t>());
     else if (key == "totalMs") CHECK(v.totalMs == kv.value().as<uint32_t>());

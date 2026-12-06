@@ -16,9 +16,9 @@ Both sides run the same scenario files in `shared/scenarios/`. If a scenario fai
 
 | Event   | Behavior |
 |---------|----------|
-| `START` | `IDLE`: go to `FOCUS`, round 1, running. Paused: resume (`endsAt = now + remaining`). Running: no-op. |
+| `START` | `IDLE`: go to `FOCUS`, running, at the round that `IDLE` holds (round 1 unless rounds were kept by `RESET`; see below). Paused: resume (`endsAt = now + remaining`). Running: no-op. |
 | `PAUSE` | Running: store `remaining`, stop. Otherwise no-op. |
-| `RESET` | Go to `IDLE`, round 1, stopped. |
+| `RESET` | Stop and go to `IDLE`. The finished rounds stay: `IDLE` keeps `round = completed + 1`, so the next `START` goes on with the next round (the dots stay filled). `RESET` in `IDLE` clears them (round 1). After a long break the cycle is over, so `RESET` there gives round 1. If `rounds` was lowered below the kept round, the cycle starts over at round 1. |
 | `SKIP`  | `IDLE`: no-op. Otherwise end the current phase now and enter the next phase. The running flag does not change. A paused phase stays paused with its full duration. |
 | `TICK`  | While running and `now >= endsAt`, enter the next phase. The next `endsAt` is the old `endsAt` plus the new duration (no drift, a late tick loses no time). Repeat while still expired. |
 
@@ -39,7 +39,7 @@ Every event first applies `TICK(now)`.
 | `totalMs`      | Duration of the current phase (focus duration in `IDLE`). |
 | `timeText`     | `MM:SS` of `ceil(remainingMs / 1000)` seconds. |
 | `label`        | `READY`, `FOCUS`, `SHORT BREAK`, `LONG BREAK`. |
-| `completed`    | `IDLE`: 0. `FOCUS`: round - 1. `SHORT_BREAK`: round. `LONG_BREAK`: rounds. |
+| `completed`    | `IDLE`: round - 1 (0 when round is above `rounds`). `FOCUS`: round - 1. `SHORT_BREAK`: round. `LONG_BREAK`: rounds. |
 | `toggleLabel`  | Running: `PAUSE`. `IDLE`: `START`. Paused: `RESUME`. |
 | `led`          | `IDLE`: `off`. `FOCUS`: `red`. Breaks: `green`. |
 | `pomodoros`    | Number of `FOCUS` phases that ended by themselves (timer expiry) since the app started. `SKIP` and `RESET` do not count, and `RESET` does not clear it. |

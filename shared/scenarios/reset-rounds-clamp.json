@@ -1,0 +1,67 @@
+{
+  "name": "finished rounds above a lowered rounds setting start a new cycle",
+  "config": {
+    "focus": 3,
+    "short": 1,
+    "long": 2,
+    "rounds": 3
+  },
+  "steps": [
+    {
+      "at": 0,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS"
+      }
+    },
+    {
+      "at": 8000,
+      "expect": {
+        "phase": "FOCUS",
+        "round": 3,
+        "completed": 2
+      }
+    },
+    {
+      "at": 8500,
+      "event": "RESET",
+      "expect": {
+        "phase": "IDLE",
+        "round": 3,
+        "completed": 2
+      }
+    },
+    {
+      "at": 8500,
+      "action": "SETTINGS",
+      "expect": {
+        "screen": "settings"
+      }
+    },
+    {
+      "at": 8500,
+      "action": "ROUNDS_DEC",
+      "expect": {
+        "roundsTotal": 2
+      }
+    },
+    {
+      "at": 8500,
+      "action": "BACK",
+      "expect": {
+        "screen": "timer",
+        "phase": "IDLE",
+        "completed": 0
+      }
+    },
+    {
+      "at": 9000,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "round": 1,
+        "completed": 0
+      }
+    }
+  ]
+}

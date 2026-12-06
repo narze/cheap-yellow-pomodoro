@@ -29,6 +29,8 @@ State initialState();
 State reduce(const State& state, Event event, uint32_t now, const Config& config);
 
 uint32_t phaseMs(Phase phase, const Config& config);
+// Rounds finished so far. In IDLE `round` is the next round to play, so this is round - 1.
+uint8_t completedRounds(const State& state, const Config& config);
 // True when `now` is at or after `deadline`, even across a millis() wrap.
 bool reached(uint32_t now, uint32_t deadline);
 
