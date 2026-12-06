@@ -30,17 +30,34 @@ static const char kRemotePage[] = R"HTML(<!doctype html>
   .btn text { fill: #fff; font-size: 16px; }
   .btn.main text { fill: var(--accent); }
   body[data-phase="IDLE"] .btn.main text { fill: #fff; }
+  [hidden] { display: none; }
+  .small text { font-size: 11px; fill: var(--hint); }
   .btn:active rect { fill: #1c211c; }
+  #clock { fill: var(--hint); font-size: 16px; }
+  #stats-title { fill: var(--hint); font-size: 14px; }
+  #stats-count { fill: #fff; font-size: 30px; }
+  #stats-unit { fill: var(--hint); font-size: 14px; }
+  #stats-bars rect { fill: var(--edge); }
+  #stats-bars rect.today { fill: #ff5a36; }
+  #stats-bars line { stroke: var(--edge); stroke-width: 1; }
+  #stats-bars text { fill: #fff; font-size: 10px; }
+  #stats-days text { fill: var(--hint); font-size: 10px; }
+  #stats-days text.today { fill: #fff; }
   #meta { color: var(--hint); font-size: 14px; }
   #offline { color: #ff5a36; min-height: 1.2em; font-size: 14px; }
 </style>
 </head>
 <body data-phase="IDLE">
 <svg viewBox="0 0 320 240" role="group" aria-label="Pomodoro timer">
+<g id="timer-view">
   <text id="label" data-testid="label" x="160" y="16">...</text>
   <circle id="ring-track" cx="160" cy="98" r="62"/>
   <circle id="ring-arc" data-testid="ring" cx="160" cy="98" r="62" stroke-dasharray="0 390"/>
   <text id="time" data-testid="time" x="160" y="98">--:--</text>
+  <text id="clock" data-testid="clock" x="160" y="126"></text>
+  <g class="btn small" id="stats-btn" data-testid="stats" role="button" tabindex="0" aria-label="Stats" onclick="showStats(true)" hidden>
+    <rect x="6" y="2" width="52" height="28" rx="8"/><text x="32" y="16">STATS</text>
+  </g>
   <g id="dots" data-testid="dots"></g>
   <g class="btn" data-testid="reset" role="button" tabindex="0" aria-label="Reset" onclick="send('reset')">
     <rect x="10" y="190" width="90" height="40" rx="8"/><text x="55" y="210">RESET</text>
@@ -51,6 +68,17 @@ static const char kRemotePage[] = R"HTML(<!doctype html>
   <g class="btn" data-testid="skip" role="button" tabindex="0" aria-label="Skip" onclick="send('skip')">
     <rect x="220" y="190" width="90" height="40" rx="8"/><text x="265" y="210">SKIP</text>
   </g>
+</g>
+<g id="stats-view" hidden>
+  <text id="stats-title" data-testid="stats-title" x="160" y="14"></text>
+  <text id="stats-count" data-testid="stats-count" x="160" y="50"></text>
+  <text id="stats-unit" data-testid="stats-unit" x="160" y="80"></text>
+  <g id="stats-bars" data-testid="stats-bars"></g>
+  <g id="stats-days" data-testid="stats-days"></g>
+  <g class="btn" data-testid="back" role="button" tabindex="0" aria-label="Back" onclick="showStats(false)">
+    <rect x="110" y="190" width="100" height="40" rx="8"/><text x="160" y="210">BACK</text>
+  </g>
+</g>
 </svg>
 <div id="meta" data-testid="meta"></div>
 <div id="offline" data-testid="offline"></div>
@@ -72,8 +100,50 @@ static const char kRemotePage[] = R"HTML(<!doctype html>
       g.appendChild(c);
     }
   }
+  var statsOpen = false;
+  var DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  function el(tag, attrs, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  // Same geometry as the board: 7 bars 28 wide, 12 apart, baseline y=168, up to 50 px high.
+  function drawStats(s) {
+    $('stats-title').textContent = s.hasDate ? 'TODAY' : 'TOTAL (NO CLOCK)';
+    $('stats-count').textContent = s.hasDate ? s.today : s.total;
+    $('stats-unit').textContent = s.hasDate && s.today === 1 ? 'pomodoro' : 'pomodoros';
+    var bars = $('stats-bars'), days = $('stats-days');
+    bars.textContent = '';
+    days.textContent = '';
+    if (!s.hasDate) return;
+    var max = Math.max.apply(null, s.week);
+    for (var i = 0; i < 7; i++) {
+      var x = 26 + i * 40, n = s.week[i];
+      var h = n === 0 || max === 0 ? 0 : Math.max(2, Math.floor(n * 50 / max));
+      bars.appendChild(el('line', { x1: x, x2: x + 28, y1: 168, y2: 168 }));
+      bars.appendChild(el('rect', { x: x, y: 168 - h, width: 28, height: h, class: i === s.todayColumn ? 'today' : '' }));
+      if (n > 0) bars.appendChild(el('text', { x: x + 14, y: 168 - h - 7 }, n));
+      days.appendChild(el('text', { x: x + 14, y: 178, class: i === s.todayColumn ? 'today' : '' }, DAYS[i]));
+    }
+  }
+  function showStats(open) {
+    statsOpen = open;
+    if (open && last) drawStats(last);
+    applyView();
+  }
+  function applyView() {
+    var idle = last && last.phase === 'IDLE';
+    // SVG elements have no .hidden property: set the attribute.
+    $('timer-view').toggleAttribute('hidden', statsOpen);
+    $('stats-view').toggleAttribute('hidden', !statsOpen);
+    $('stats-btn').toggleAttribute('hidden', !idle);
+  }
   function render(s) {
     last = s;
+    $('clock').textContent = s.clock || '';
+    if (statsOpen) drawStats(s);
+    applyView();
     document.body.dataset.phase = s.phase;
     $('label').textContent = s.label;
     $('time').textContent = s.timeText;

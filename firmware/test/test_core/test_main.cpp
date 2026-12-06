@@ -575,7 +575,7 @@ TEST_CASE("tokenMatches needs a non-empty equal token") {
 TEST_CASE("status JSON describes the timer and the pomodoro count") {
   App app(Config{3, 1, 2, 2});
   app.setDay(19676);
-  char buf[256];
+  char buf[512];
 
   size_t n = buildStatusJson(app, 0, buf, sizeof(buf));
   REQUIRE(n > 0);
@@ -609,6 +609,51 @@ TEST_CASE("status JSON describes the timer and the pomodoro count") {
   REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
   CHECK(doc["pomodoros"] == 1);
   CHECK(strcmp(doc["label"], "SHORT BREAK") == 0);
+}
+
+TEST_CASE("status JSON carries the idle clock and the stats for the phone") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(19676);  // a Wednesday
+  char buf[512];
+  JsonDocument doc;
+
+  // No clock yet: empty text. No pomodoro yet: all zeros.
+  REQUIRE(buildStatusJson(app, 0, buf, sizeof(buf)) > 0);
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(strcmp(doc["clock"], "") == 0);
+  CHECK(doc["hasDate"] == true);
+  CHECK(doc["today"] == 0);
+  CHECK(doc["week"].size() == 7);
+  CHECK(doc["todayColumn"] == 3);  // Wednesday, Sunday is column 0
+
+  app.setClockText("19:05");
+  app.handle(Event::Start, 0);
+  app.tick(3000);  // one pomodoro today
+  REQUIRE(buildStatusJson(app, 3000, buf, sizeof(buf)) > 0);
+  doc.clear();
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(strcmp(doc["clock"], "") == 0);  // a break is running: the clock is hidden, like on the board
+  CHECK(doc["today"] == 1);
+  CHECK(doc["total"] == 1);
+  CHECK(doc["week"][3] == 1);
+  CHECK(doc["week"][0] == 0);
+
+  app.handle(Event::Reset, 3100);
+  REQUIRE(buildStatusJson(app, 3100, buf, sizeof(buf)) > 0);
+  doc.clear();
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(strcmp(doc["clock"], "19:05") == 0);
+
+  // Without a date only the total means something.
+  App nodate(Config{3, 1, 2, 2});
+  nodate.handle(Event::Start, 0);
+  nodate.tick(3000);
+  REQUIRE(buildStatusJson(nodate, 3000, buf, sizeof(buf)) > 0);
+  doc.clear();
+  REQUIRE(deserializeJson(doc, buf) == DeserializationError::Ok);
+  CHECK(doc["hasDate"] == false);
+  CHECK(doc["total"] == 1);
+  CHECK(doc["pomodoros"] == 1);
 }
 
 TEST_CASE("status JSON reports false when the buffer is too small") {

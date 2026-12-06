@@ -59,7 +59,7 @@ If the backlight level looks wrong, read the `ldr=` lines in the serial log and 
 ## Phone remote (firmware only, opt-in)
 
 - Add `#define REMOTE_TOKEN "<long random string>"` to `firmware/src/secrets.h` and flash. The board then serves a control page at `http://pomodoro.local/?k=<token>` (or its IP, printed in the serial log). Open it on a phone on the same Wi-Fi and bookmark it.
-- The page shows the time, phase, round and pomodoro count, and has RESET, START/PAUSE and SKIP buttons. It polls once a second.
+- The page copies the board screen: ring, round dots, the idle clock, and RESET, START/PAUSE and SKIP buttons. In READY a STATS button opens the same stats screen as the board (count and Sunday-first bars) with BACK. It polls once a second. Opening stats on the phone does not change the board's screen.
 - API: `GET /api/status?k=T` returns JSON. `POST /api/cmd?k=T&c=start|pause|reset|skip` runs a command (same rules as the touch buttons). A wrong or missing token gets 403.
 - The token is a shared secret over plain HTTP on your LAN. Do not forward the port to the internet.
 - Cost: Wi-Fi stays on all the time, so the board draws more power (plan on less battery runtime). In this mode the clock comes from continuous SNTP, not the boot sync.

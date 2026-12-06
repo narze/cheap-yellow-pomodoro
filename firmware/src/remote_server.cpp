@@ -21,7 +21,7 @@ bool RemoteServer::authorized() {
 
 void RemoteServer::sendStatus() {
   if (!authorized()) return;
-  char buf[320];
+  char buf[512];
   if (buildStatusJson(*app_, millis(), buf, sizeof(buf)) == 0) {
     server.send(500, "text/plain", "status too long");
     return;

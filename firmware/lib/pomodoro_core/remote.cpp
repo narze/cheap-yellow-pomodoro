@@ -31,16 +31,29 @@ size_t buildStatusJson(const App& app, uint32_t now, char* buf, size_t cap) {
   const View v = app.view(now);
   const StatsView s = app.statsView();
   // Every string below is fixed ASCII without quotes, so no escaping is needed.
-  const int n = snprintf(buf, cap,
+  int n = snprintf(buf, cap,
                          "{\"phase\":\"%s\",\"running\":%s,\"timeText\":\"%s\",\"label\":\"%s\","
                          "\"toggleLabel\":\"%s\",\"round\":%u,\"roundsTotal\":%u,\"completed\":%u,"
-                         "\"remainingMs\":%lu,\"totalMs\":%lu,\"pomodoros\":%u,\"screen\":\"%s\"}",
+                         "\"remainingMs\":%lu,\"totalMs\":%lu,\"pomodoros\":%u,\"screen\":\"%s\",\"clock\":\"%s\",",
                          phaseName(v.phase), v.running ? "true" : "false", v.timeText, v.label, v.toggleLabel,
                          static_cast<unsigned>(v.round), static_cast<unsigned>(v.roundsTotal), static_cast<unsigned>(v.completed),
                          static_cast<unsigned long>(v.remainingMs), static_cast<unsigned long>(v.totalMs),
-                         static_cast<unsigned>(s.hasDate ? s.today : s.total), screenName(v.screen));
+                         static_cast<unsigned>(s.hasDate ? s.today : s.total), screenName(v.screen), v.clockText);
   if (n < 0 || static_cast<size_t>(n) >= cap) return 0;
-  return static_cast<size_t>(n);
+  // Stats for the phone's stats screen. `week` is Sunday first, like the board's chart.
+  size_t used = static_cast<size_t>(n);
+  n = snprintf(buf + used, cap - used, "\"hasDate\":%s,\"today\":%u,\"total\":%u,\"todayColumn\":%d,\"week\":[",
+               s.hasDate ? "true" : "false", static_cast<unsigned>(s.today), static_cast<unsigned>(s.total), s.todayColumn);
+  if (n < 0 || static_cast<size_t>(n) >= cap - used) return 0;
+  used += static_cast<size_t>(n);
+  for (int i = 0; i < 7; i++) {
+    n = snprintf(buf + used, cap - used, "%s%u", i ? "," : "", static_cast<unsigned>(s.byWeekday[i]));
+    if (n < 0 || static_cast<size_t>(n) >= cap - used) return 0;
+    used += static_cast<size_t>(n);
+  }
+  n = snprintf(buf + used, cap - used, "]}");
+  if (n < 0 || static_cast<size_t>(n) >= cap - used) return 0;
+  return used + static_cast<size_t>(n);
 }
 
 }  // namespace pomodoro
