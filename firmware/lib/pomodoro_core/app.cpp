@@ -1,5 +1,7 @@
 #include "app.h"
 
+#include "clocktext.h"
+
 namespace pomodoro {
 
 namespace {
@@ -33,6 +35,13 @@ UiAction actionFor(Button b) {
     default: return UiAction::None;
   }
 }
+
+bool sameTimer(const State& a, const State& b) {
+  if (a.phase != b.phase || a.running != b.running || a.round != b.round) return false;
+  return a.running ? a.endsAt == b.endsAt : a.remaining == b.remaining;
+}
+
+constexpr int64_t kMaxOffSeconds = 24 * 3600;  // a timer that ended longer ago than this is not worth continuing
 
 bool sameConfig(const Config& a, const Config& b) {
   return a.focus == b.focus && a.shortBreak == b.shortBreak && a.longBreak == b.longBreak && a.rounds == b.rounds &&
@@ -95,7 +104,9 @@ void App::tick(uint32_t now) { handle(Event::Tick, now); }
 
 void App::handle(Event event, uint32_t now) {
   if (screen_ != Screen::Timer) return;
+  const State before = state_;
   state_ = reduce(state_, event, now, config_);
+  if (!sameTimer(before, state_)) timerChanged_ = true;
   if (state_.focusDone != seenFocusDone_) {
     const uint32_t added = state_.focusDone - seenFocusDone_;
     seenFocusDone_ = state_.focusDone;
@@ -156,6 +167,62 @@ StatsView App::statsView() const {
   }
   v.total = static_cast<uint16_t>(total > 9999 ? 9999 : total);
   return v;
+}
+
+SavedTimer App::snapshot(int64_t nowEpoch, uint32_t nowMs) const {
+  SavedTimer s;
+  s.phase = state_.phase;
+  s.round = state_.round;
+  if (state_.phase == Phase::Idle) return s;
+  if (!state_.running) {
+    s.remainingMs = state_.remaining;
+    return s;
+  }
+  const int32_t left = static_cast<int32_t>(state_.endsAt - nowMs);
+  const uint32_t leftMs = left > 0 ? static_cast<uint32_t>(left) : 0;
+  if (nowEpoch < kMinValidEpoch) {  // no wall clock: the best we can keep is the time left, paused
+    s.remainingMs = leftMs;
+    return s;
+  }
+  s.running = true;
+  s.endsAtEpoch = nowEpoch + (static_cast<int64_t>(leftMs) + 500) / 1000;
+  return s;
+}
+
+bool App::restore(const SavedTimer& saved, int64_t nowEpoch, uint32_t nowMs) {
+  if (state_.phase != Phase::Idle || state_.round != 1 || state_.focusDone != 0) return false;
+  State s = initialState();
+  s.phase = saved.phase;
+  s.round = saved.round < 1 ? 1 : saved.round;
+  if (s.phase == Phase::Idle) {
+    state_ = s;
+    return true;
+  }
+  const uint32_t total = phaseMs(s.phase, config_);
+  if (!saved.running) {
+    s.remaining = saved.remainingMs < total ? saved.remainingMs : total;
+    state_ = s;
+    return true;
+  }
+  if (nowEpoch < kMinValidEpoch) return false;
+  const int64_t left = saved.endsAtEpoch - nowEpoch;  // negative: the phase ended while the power was off
+  if (left < -kMaxOffSeconds) {
+    timerChanged_ = true;  // overwrite the stale save with READY
+    return false;
+  }
+  int64_t leftMs = left * 1000;
+  if (leftMs > static_cast<int64_t>(total)) leftMs = total;
+  s.running = true;
+  s.endsAt = nowMs + static_cast<uint32_t>(static_cast<int32_t>(leftMs));
+  state_ = s;
+  handle(Event::Tick, nowMs);  // catch up through the phases that ended while off
+  return true;
+}
+
+bool App::takeTimerChanged() {
+  if (!timerChanged_) return false;
+  timerChanged_ = false;
+  return true;
 }
 
 bool App::takeStatsChanged() {

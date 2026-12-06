@@ -6,6 +6,7 @@
 
 #include "settings.h"
 #include "stats.h"
+#include "timersave.h"
 #include "view.h"
 
 namespace pomodoro {
@@ -100,6 +101,14 @@ class App {
   // True once after a pomodoro was added to the stats. The shell then writes them to flash.
   bool takeStatsChanged();
 
+  // The timer as a flash blob (see timersave.h). `nowEpoch` is the wall clock in seconds, 0 when unknown.
+  SavedTimer snapshot(int64_t nowEpoch, uint32_t nowMs) const;
+  // Continue a saved timer after boot. Works on a fresh app only. False when it did nothing: the app was
+  // already used, the save is too old, or a running save needs the wall clock which is still unknown (retry later).
+  bool restore(const SavedTimer& saved, int64_t nowEpoch, uint32_t nowMs);
+  // True once after the timer (phase, running, round or end) changed. The shell then saves the timer to flash.
+  bool takeTimerChanged();
+
   // True once after BACK when the config differs from the last saved one. The shell then writes it to flash.
   bool takeConfigChanged();
 
@@ -108,6 +117,7 @@ class App {
   Config saved_;
   bool changed_ = false;
   bool statsChanged_ = false;
+  bool timerChanged_ = false;
   uint32_t day_ = 0;
   char clock_[6] = "";
   uint32_t seenFocusDone_ = 0;

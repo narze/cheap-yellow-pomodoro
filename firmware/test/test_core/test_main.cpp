@@ -661,3 +661,253 @@ TEST_CASE("status JSON reports false when the buffer is too small") {
   char tiny[16];
   CHECK(buildStatusJson(app, 0, tiny, sizeof(tiny)) == 0);
 }
+
+#include "timersave.h"
+
+namespace {
+const int64_t kEpoch = 1796558400;  // a valid clock, 2026-12-06 12:00:00 UTC
+const Config kSaveCfg{3, 1, 2, 2};  // focus 3 s, short 1 s, long 2 s, 2 rounds
+}  // namespace
+
+TEST_CASE("SavedTimer bytes round-trip and reject bad data") {
+  SavedTimer in;
+  in.phase = Phase::ShortBreak;
+  in.running = true;
+  in.round = 2;
+  in.remainingMs = 123456;
+  in.endsAtEpoch = kEpoch + 77;
+  uint8_t blob[kTimerBlobSize];
+  toBytes(in, blob);
+
+  SavedTimer out;
+  REQUIRE(fromBytes(blob, sizeof(blob), out));
+  CHECK(out.phase == Phase::ShortBreak);
+  CHECK(out.running);
+  CHECK(out.round == 2);
+  CHECK(out.remainingMs == 123456u);
+  CHECK(out.endsAtEpoch == kEpoch + 77);
+
+  SavedTimer keep;
+  keep.round = 5;
+  CHECK_FALSE(fromBytes(blob, sizeof(blob) - 1, keep));  // wrong size
+  CHECK(keep.round == 5);                                // untouched on failure
+  uint8_t bad[kTimerBlobSize];
+  memcpy(bad, blob, sizeof(bad));
+  bad[0] ^= 0xFF;
+  CHECK_FALSE(fromBytes(bad, sizeof(bad), keep));  // magic
+  memcpy(bad, blob, sizeof(bad));
+  bad[1] = 9;
+  CHECK_FALSE(fromBytes(bad, sizeof(bad), keep));  // version
+  memcpy(bad, blob, sizeof(bad));
+  bad[2] = 7;
+  CHECK_FALSE(fromBytes(bad, sizeof(bad), keep));  // phase out of range
+  memcpy(bad, blob, sizeof(bad));
+  bad[4] = 0;
+  CHECK_FALSE(fromBytes(bad, sizeof(bad), keep));  // round 0
+  memcpy(bad, blob, sizeof(bad));
+  bad[8] = 0x7F;  // remainingMs far above 6 hours
+  CHECK_FALSE(fromBytes(bad, sizeof(bad), keep));
+}
+
+TEST_CASE("snapshot stores the end of a running phase as a real date and time") {
+  App app(kSaveCfg);
+  app.handle(Event::Start, 10000);                   // focus ends at 13000
+  const SavedTimer s = app.snapshot(kEpoch, 11000);  // 2 s left
+  CHECK(s.phase == Phase::Focus);
+  CHECK(s.running);
+  CHECK(s.round == 1);
+  CHECK(s.endsAtEpoch == kEpoch + 2);
+}
+
+TEST_CASE("snapshot of a paused or idle timer keeps what is left, no clock needed") {
+  App app(kSaveCfg);
+  SavedTimer s = app.snapshot(0, 0);
+  CHECK(s.phase == Phase::Idle);
+  CHECK_FALSE(s.running);
+
+  app.handle(Event::Start, 0);
+  app.handle(Event::Pause, 1000);  // 2 s left
+  s = app.snapshot(0, 5000);       // clock unknown
+  CHECK(s.phase == Phase::Focus);
+  CHECK_FALSE(s.running);
+  CHECK(s.remainingMs == 2000u);
+}
+
+TEST_CASE("snapshot of a running timer without a clock falls back to paused") {
+  App app(kSaveCfg);
+  app.handle(Event::Start, 0);
+  const SavedTimer s = app.snapshot(0, 1000);  // epoch 0: clock never set
+  CHECK_FALSE(s.running);
+  CHECK(s.remainingMs == 2000u);
+}
+
+TEST_CASE("restore continues a running phase after a power cut") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch + 100;
+
+  const Config cfg{600, 60, 120, 2};
+  App app(cfg);
+  // The board was off for a while. It boots (millis near 3000) and gets the clock: 60 s left.
+  REQUIRE(app.restore(s, kEpoch + 40, 3000));
+  View v = app.view(3000);
+  CHECK(v.phase == Phase::Focus);
+  CHECK(v.running);
+  CHECK(v.remainingMs == 60000u);
+  CHECK(v.round == 1);
+  v = app.view(3000 + 10000);
+  CHECK(v.remainingMs == 50000u);
+}
+
+TEST_CASE("restore moves on through phases that ended while the power was off") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch;  // the focus ended exactly at the reference time
+
+  App app(kSaveCfg);  // focus 3, short 1, long 2, 2 rounds
+  app.setDay(19676);
+  // 2 s later: the short break (1 s) is over, the second focus (3 s) has 2 s left.
+  REQUIRE(app.restore(s, kEpoch + 2, 5000));
+  View v = app.view(5000);
+  CHECK(v.phase == Phase::Focus);
+  CHECK(v.round == 2);
+  CHECK(v.running);
+  CHECK(v.remainingMs == 2000u);
+  // The first focus ended by itself: one pomodoro for today.
+  CHECK(app.statsView().today == 1);
+  CHECK(app.takeStatsChanged());
+}
+
+TEST_CASE("restore respects the auto start settings") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch;
+  Config cfg = kSaveCfg;
+  cfg.autoBreak = false;
+  App app(cfg);
+  REQUIRE(app.restore(s, kEpoch + 5, 5000));
+  const View v = app.view(5000);
+  CHECK(v.phase == Phase::ShortBreak);
+  CHECK_FALSE(v.running);  // the break waits for START
+  CHECK(v.remainingMs == 1000u);
+}
+
+TEST_CASE("restore after the whole cycle ended gives READY") {
+  SavedTimer s;
+  s.phase = Phase::LongBreak;
+  s.running = true;
+  s.round = 2;
+  s.endsAtEpoch = kEpoch;
+  App app(kSaveCfg);
+  REQUIRE(app.restore(s, kEpoch + 60, 5000));
+  const View v = app.view(5000);
+  CHECK(v.phase == Phase::Idle);
+  CHECK(v.round == 1);
+}
+
+TEST_CASE("restore of a paused phase needs no clock and keeps the time left") {
+  SavedTimer s;
+  s.phase = Phase::ShortBreak;
+  s.running = false;
+  s.round = 2;
+  s.remainingMs = 700;
+  App app(kSaveCfg);
+  REQUIRE(app.restore(s, 0, 100));  // epoch 0: clock unknown
+  const View v = app.view(100);
+  CHECK(v.phase == Phase::ShortBreak);
+  CHECK_FALSE(v.running);
+  CHECK(v.remainingMs == 700u);
+  CHECK(v.round == 2);
+  CHECK(strcmp(v.toggleLabel, "RESUME") == 0);
+}
+
+TEST_CASE("restore keeps the finished rounds of an idle timer") {
+  SavedTimer s;
+  s.phase = Phase::Idle;
+  s.round = 2;
+  App app(kSaveCfg);
+  REQUIRE(app.restore(s, 0, 0));
+  const View v = app.view(0);
+  CHECK(v.phase == Phase::Idle);
+  CHECK(v.round == 2);
+  CHECK(v.completed == 1);
+}
+
+TEST_CASE("restore of a running phase needs the clock") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch + 2;
+  App app(kSaveCfg);
+  CHECK_FALSE(app.restore(s, 0, 100));  // clock still unknown: try again later
+  CHECK(app.view(100).phase == Phase::Idle);
+  CHECK(app.restore(s, kEpoch, 200));  // clock arrived
+  CHECK(app.view(200).phase == Phase::Focus);
+}
+
+TEST_CASE("restore gives up on a timer that was off for more than a day") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch;
+  App app(kSaveCfg);
+  CHECK_FALSE(app.restore(s, kEpoch + 25 * 3600, 100));
+  CHECK(app.view(100).phase == Phase::Idle);
+  CHECK(app.takeTimerChanged());  // the stale save is overwritten with READY
+}
+
+TEST_CASE("restore never gives more time than the phase has") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch + 10000;  // far more than the 3 s focus (config changed, or bad flash)
+  App app(kSaveCfg);
+  REQUIRE(app.restore(s, kEpoch, 0));
+  CHECK(app.view(0).remainingMs == 3000u);
+
+  SavedTimer p;
+  p.phase = Phase::Focus;
+  p.remainingMs = 99999;
+  App paused(kSaveCfg);
+  REQUIRE(paused.restore(p, 0, 0));
+  CHECK(paused.view(0).remainingMs == 3000u);
+}
+
+TEST_CASE("restore only works on a fresh app") {
+  SavedTimer s;
+  s.phase = Phase::Focus;
+  s.running = true;
+  s.round = 1;
+  s.endsAtEpoch = kEpoch + 2;
+  App app(kSaveCfg);
+  app.handle(Event::Start, 0);  // the user already started something
+  CHECK_FALSE(app.restore(s, kEpoch, 100));
+  CHECK(app.view(100).remainingMs == 2900u);
+}
+
+TEST_CASE("the app reports when the timer needs saving") {
+  App app(kSaveCfg);
+  CHECK_FALSE(app.takeTimerChanged());
+  app.tick(500);
+  CHECK_FALSE(app.takeTimerChanged());
+  app.handle(Event::Start, 1000);
+  CHECK(app.takeTimerChanged());
+  CHECK_FALSE(app.takeTimerChanged());  // once per change
+  app.tick(2000);
+  CHECK_FALSE(app.takeTimerChanged());  // a plain tick inside a phase
+  app.tick(4000);                       // the focus ended: break started
+  CHECK(app.takeTimerChanged());
+  app.handle(Event::Pause, 4200);
+  CHECK(app.takeTimerChanged());
+  app.handle(Event::Pause, 4300);  // already paused: nothing changes
+  CHECK_FALSE(app.takeTimerChanged());
+}
