@@ -5,6 +5,7 @@
 namespace pomodoro {
 
 enum class Led : uint8_t { Off, Red, Green };
+enum class Screen : uint8_t { Timer, Settings };
 
 struct View {
   Phase phase;
@@ -17,11 +18,17 @@ struct View {
   const char* label;
   const char* toggleLabel;  // "START", "PAUSE" or "RESUME"
   Led led;
+  Screen screen;      // set by App; buildView leaves it as Timer
+  uint8_t focusMin;   // config, in minutes
+  uint8_t shortMin;
+  uint8_t longMin;
+  uint8_t roundsTotal;
 };
 
 // Writes ceil(ms / 1000) seconds as "MM:SS". Minutes above 99 are clamped to 99.
 void formatTime(uint32_t ms, char out[6]);
 View buildView(const State& state, uint32_t now, const Config& config);
 const char* ledName(Led led);
+const char* screenName(Screen screen);
 
 }  // namespace pomodoro

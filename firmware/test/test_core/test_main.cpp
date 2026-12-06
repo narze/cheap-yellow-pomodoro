@@ -110,3 +110,54 @@ TEST_CASE("TapDetector works across the millis() wrap") {
   CHECK_FALSE(tap.update(false, 0, 0, t + 50u, x, y));
   CHECK(tap.update(false, 0, 0, t + 100u, x, y));
 }
+
+#include "app.h"
+
+TEST_CASE("config changes are reported once, after BACK") {
+  App app;
+  CHECK_FALSE(app.takeConfigChanged());
+  app.handle(UiAction::OpenSettings);
+  app.handle(UiAction::FocusInc);
+  CHECK_FALSE(app.takeConfigChanged());  // not saved until BACK
+  app.handle(UiAction::Back);
+  CHECK(app.takeConfigChanged());
+  CHECK_FALSE(app.takeConfigChanged());  // reported once
+  CHECK(app.config().focus == 30u * 60u);
+}
+
+TEST_CASE("BACK without a change reports nothing") {
+  App app;
+  app.handle(UiAction::OpenSettings);
+  app.handle(UiAction::FocusInc);
+  app.handle(UiAction::FocusDec);
+  app.handle(UiAction::Back);
+  CHECK_FALSE(app.takeConfigChanged());
+}
+
+TEST_CASE("adjusted() clamps at the limits") {
+  Config c;
+  for (int i = 0; i < 30; i++) c = adjusted(c, UiAction::FocusInc);
+  CHECK(c.focus == 90u * 60u);
+  for (int i = 0; i < 30; i++) c = adjusted(c, UiAction::FocusDec);
+  CHECK(c.focus == 5u * 60u);
+  for (int i = 0; i < 10; i++) c = adjusted(c, UiAction::RoundsInc);
+  CHECK(c.rounds == 8);
+  for (int i = 0; i < 10; i++) c = adjusted(c, UiAction::RoundsDec);
+  CHECK(c.rounds == 1);
+}
+
+TEST_CASE("a saved config outside the limits is repaired") {
+  Config bad;
+  bad.focus = 0;
+  bad.shortBreak = 99999;
+  bad.longBreak = 7;
+  bad.rounds = 0;
+  const Config ok = sanitized(bad);
+  CHECK(ok.focus == 5u * 60u);
+  CHECK(ok.shortBreak == 30u * 60u);
+  CHECK(ok.longBreak == 5u * 60u);
+  CHECK(ok.rounds == 1);
+  const Config fine = sanitized(Config{});
+  CHECK(fine.focus == 1500u);
+  CHECK(fine.rounds == 4);
+}

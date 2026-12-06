@@ -1,7 +1,8 @@
 #pragma once
 // The whole app minus hardware: touch in, view and LED out.
-// The Arduino shell (Phase 0/1) feeds taps and millis() in, and draws the View.
+// The Arduino shell feeds taps and millis() in, draws the View, and saves the config when asked.
 // Screen geometry mirrors shared/layout.json (a test checks this).
+#include "settings.h"
 #include "view.h"
 
 namespace pomodoro {
@@ -21,25 +22,58 @@ constexpr Ring kRing{160, 98, 66, 8};
 constexpr Rect kResetRect{10, 190, 90, 40};
 constexpr Rect kToggleRect{110, 190, 100, 40};
 constexpr Rect kSkipRect{220, 190, 90, 40};
+constexpr Rect kGearRect{262, 2, 52, 28};
+constexpr Rect kBackRect{110, 190, 100, 40};
 
-enum class Button : uint8_t { None, Reset, Toggle, Skip };
+enum class Button : uint8_t {
+  None,
+  Reset,
+  Toggle,
+  Skip,
+  Gear,
+  Back,
+  FocusDec,
+  FocusInc,
+  ShortDec,
+  ShortInc,
+  LongDec,
+  LongInc,
+  RoundsDec,
+  RoundsInc,
+};
 
-Button hitTest(int x, int y);
+Rect buttonRect(Button button);
+// `idle` is true when the timer phase is IDLE (the gear is only visible then).
+Button hitTest(int x, int y, Screen screen, bool idle);
+
+// What one tap did: a timer event, a settings action, or neither.
+struct Tap {
+  Event event = Event::None;
+  UiAction action = UiAction::None;
+};
 
 class App {
  public:
-  explicit App(const Config& config = Config{}) : config_(config) {}
+  explicit App(const Config& config = Config{}) : config_(config), saved_(config) {}
 
-  // One tap (a touch press, already debounced). Returns the event sent to the core.
-  Event onTouch(int x, int y, uint32_t now);
+  Tap onTouch(int x, int y, uint32_t now);
   void tick(uint32_t now);
+  void handle(Event event, uint32_t now);
+  void handle(UiAction action);
 
-  View view(uint32_t now) const { return buildView(state_, now, config_); }
+  View view(uint32_t now) const;
   const State& state() const { return state_; }
   const Config& config() const { return config_; }
+  Screen screen() const { return screen_; }
+
+  // True once after BACK when the config differs from the last saved one. The shell then writes it to flash.
+  bool takeConfigChanged();
 
  private:
   Config config_;
+  Config saved_;
+  bool changed_ = false;
+  Screen screen_ = Screen::Timer;
   State state_ = initialState();
 };
 

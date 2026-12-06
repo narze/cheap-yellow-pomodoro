@@ -54,8 +54,15 @@ View buildView(const State& state, uint32_t now, const Config& config) {
   v.label = labelFor(state.phase);
   v.toggleLabel = state.running ? "PAUSE" : (state.phase == Phase::Idle ? "START" : "RESUME");
   v.led = state.phase == Phase::Idle ? Led::Off : (state.phase == Phase::Focus ? Led::Red : Led::Green);
+  v.screen = Screen::Timer;
+  v.focusMin = static_cast<uint8_t>((config.focus + 30u) / 60u);
+  v.shortMin = static_cast<uint8_t>((config.shortBreak + 30u) / 60u);
+  v.longMin = static_cast<uint8_t>((config.longBreak + 30u) / 60u);
+  v.roundsTotal = config.rounds;
   return v;
 }
+
+const char* screenName(Screen screen) { return screen == Screen::Settings ? "settings" : "timer"; }
 
 const char* ledName(Led led) {
   switch (led) {

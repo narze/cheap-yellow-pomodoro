@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "doctest/doctest.h"
-#include "view.h"
+#include "app.h"
 
 namespace testsupport {
 
@@ -64,6 +64,11 @@ inline void checkExpect(const pomodoro::View& v, JsonObjectConst expect) {
     else if (key == "timeText") CHECK(std::string(v.timeText) == kv.value().as<std::string>());
     else if (key == "label") CHECK(std::string(v.label) == kv.value().as<std::string>());
     else if (key == "toggleLabel") CHECK(std::string(v.toggleLabel) == kv.value().as<std::string>());
+    else if (key == "screen") CHECK(std::string(pomodoro::screenName(v.screen)) == kv.value().as<std::string>());
+    else if (key == "focusMin") CHECK(v.focusMin == kv.value().as<int>());
+    else if (key == "shortMin") CHECK(v.shortMin == kv.value().as<int>());
+    else if (key == "longMin") CHECK(v.longMin == kv.value().as<int>());
+    else if (key == "roundsTotal") CHECK(v.roundsTotal == kv.value().as<int>());
     else if (key == "led") CHECK(std::string(pomodoro::ledName(v.led)) == kv.value().as<std::string>());
     else FAIL("unknown expect key: " << key);
   }
