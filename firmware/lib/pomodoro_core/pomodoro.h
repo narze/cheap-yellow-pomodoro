@@ -1,0 +1,37 @@
+#pragma once
+// Pure Pomodoro state machine. No Arduino dependency, so it runs on the host in tests.
+// Mirrors web/src/lib/pomodoro.ts. Behavior contract: shared/SPEC.md.
+// Times are uint32 ms like millis(); comparisons are safe across the 49-day wrap.
+#include <stdint.h>
+
+namespace pomodoro {
+
+enum class Phase : uint8_t { Idle, Focus, ShortBreak, LongBreak };
+enum class Event : uint8_t { None, Start, Pause, Reset, Skip, Tick };
+
+struct Config {
+  uint32_t focus = 1500;      // seconds
+  uint32_t shortBreak = 300;  // seconds
+  uint32_t longBreak = 900;   // seconds
+  uint8_t rounds = 4;
+};
+
+struct State {
+  Phase phase = Phase::Idle;
+  bool running = false;
+  uint8_t round = 1;
+  uint32_t endsAt = 0;     // valid while running
+  uint32_t remaining = 0;  // valid while paused
+};
+
+State initialState();
+State reduce(const State& state, Event event, uint32_t now, const Config& config);
+
+uint32_t phaseMs(Phase phase, const Config& config);
+// True when `now` is at or after `deadline`, even across a millis() wrap.
+bool reached(uint32_t now, uint32_t deadline);
+
+const char* phaseName(Phase phase);
+Event eventFromName(const char* name);
+
+}  // namespace pomodoro
