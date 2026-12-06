@@ -32,6 +32,7 @@ App app;
 TapDetector taps;
 Phase lastPhase = Phase::Idle;
 bool lastRunning = false;
+bool wasPressed = false;  // logs raw coordinates once per touch, for calibration
 
 void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
@@ -64,9 +65,12 @@ void loop() {
   int x = 0, y = 0;
   if (pressed) {
     const TS_Point p = touch.getPoint();
+    if (!wasPressed) Serial.printf("touch raw=%d,%d z=%d\n", p.x, p.y, p.z);
     x = constrain(map(p.x, kRawXMin, kRawXMax, 0, kScreenW - 1), 0, kScreenW - 1);
     y = constrain(map(p.y, kRawYMin, kRawYMax, 0, kScreenH - 1), 0, kScreenH - 1);
   }
+
+  wasPressed = pressed;
 
   int tapX = 0, tapY = 0;
   if (taps.update(pressed, x, y, now, tapX, tapY)) {
