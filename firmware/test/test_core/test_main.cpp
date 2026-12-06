@@ -507,3 +507,34 @@ TEST_CASE("ClockSync works across the millis() wrap") {
   CHECK(sync.poll(due - 1u, false) == SyncAction::None);
   CHECK(sync.poll(due, false) == SyncAction::Begin);
 }
+
+#include "clocktext.h"
+
+TEST_CASE("formatClock prints local HH:MM and rejects an unset clock") {
+  char out[6];
+  // 2026-12-06 12:00:00 UTC = 1796558400. In UTC+7 it is 19:00.
+  CHECK(formatClock(1796558400, 7 * 3600, out));
+  CHECK(strcmp(out, "19:00") == 0);
+  CHECK(formatClock(1796558400 + 5 * 3600 + 7 * 60 + 59, 7 * 3600, out));  // 00:07:59 next day
+  CHECK(strcmp(out, "00:07") == 0);
+  CHECK(formatClock(1796558400 - 12 * 3600, 0, out));  // midnight UTC
+  CHECK(strcmp(out, "00:00") == 0);
+  CHECK(formatClock(1796558400 - 12 * 3600 - 1, 0, out));
+  CHECK(strcmp(out, "23:59") == 0);
+  CHECK_FALSE(formatClock(0, 7 * 3600, out));  // clock never set
+  CHECK(out[0] == '\0');
+  CHECK_FALSE(formatClock(1600000000, 0, out));  // before the minimum valid date
+}
+
+TEST_CASE("App shows the clock text only in IDLE on the timer screen") {
+  App app(Config{3, 1, 2, 2});
+  CHECK(strcmp(app.view(0).clockText, "") == 0);  // no clock yet
+  app.setClockText("19:05");
+  CHECK(strcmp(app.view(0).clockText, "19:05") == 0);
+  app.handle(Event::Start, 0);
+  CHECK(strcmp(app.view(0).clockText, "") == 0);  // running: hidden
+  app.handle(Event::Reset, 100);
+  CHECK(strcmp(app.view(100).clockText, "19:05") == 0);
+  app.setClockText("");
+  CHECK(strcmp(app.view(100).clockText, "") == 0);
+}

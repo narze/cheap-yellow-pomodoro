@@ -126,6 +126,7 @@ void App::handle(UiAction action) {
 View App::view(uint32_t now) const {
   View v = buildView(state_, now, config_);
   v.screen = screen_;
+  strcpy(v.clockText, state_.phase == Phase::Idle ? clock_ : "");
   return v;
 }
 

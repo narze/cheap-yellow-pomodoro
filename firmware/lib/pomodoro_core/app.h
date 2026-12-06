@@ -2,6 +2,8 @@
 // The whole app minus hardware: touch in, view and LED out.
 // The Arduino shell feeds taps and millis() in, draws the View, and saves the config when asked.
 // Screen geometry mirrors shared/layout.json (a test checks this).
+#include <string.h>
+
 #include "settings.h"
 #include "stats.h"
 #include "view.h"
@@ -83,6 +85,11 @@ class App {
   // Day number for the stats (see dayFromEpoch). The shell calls this when it knows the date.
   void setDay(uint32_t day) { day_ = day; }
   uint32_t day() const { return day_; }
+  // Local time "HH:MM" for the idle clock (see formatClock). Empty when the clock is unknown.
+  void setClockText(const char* text) {
+    strncpy(clock_, text, sizeof(clock_) - 1);
+    clock_[sizeof(clock_) - 1] = '\0';
+  }
   const DailyStats& stats() const { return stats_; }
   StatsView statsView() const;
   bool loadStats(const uint8_t* data, size_t len) { return stats_.fromBytes(data, len); }
@@ -98,6 +105,7 @@ class App {
   bool changed_ = false;
   bool statsChanged_ = false;
   uint32_t day_ = 0;
+  char clock_[6] = "";
   uint32_t seenFocusDone_ = 0;
   DailyStats stats_;
   Screen screen_ = Screen::Timer;

@@ -24,6 +24,7 @@ struct View {
   uint8_t shortMin;
   uint8_t longMin;
   uint8_t roundsTotal;
+  char clockText[6];  // "HH:MM" for the idle clock, empty when hidden or unknown. Set by App.
 };
 
 // Writes ceil(ms / 1000) seconds as "MM:SS". Minutes above 99 are clamped to 99.

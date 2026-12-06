@@ -13,6 +13,7 @@ class Renderer {
   void renderStats(const pomodoro::StatsView& stats);
   void drawRing(const pomodoro::View& view, uint16_t accent);
   void drawTime(const pomodoro::View& view);
+  void drawClock(const pomodoro::View& view);
   void drawLabel(const pomodoro::View& view, uint16_t accent);
   void drawDots(const pomodoro::View& view, uint16_t accent);
   void drawButtons(const pomodoro::View& view, uint16_t accent);
@@ -24,6 +25,7 @@ class Renderer {
   uint16_t accent_ = 0;
   int ringDegrees_ = -1;
   char timeText_[6] = "";
+  char clockText_[6] = "";
   const char* label_ = nullptr;
   const char* toggle_ = nullptr;
   uint8_t completed_ = 255;

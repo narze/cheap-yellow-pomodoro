@@ -71,6 +71,10 @@ void Renderer::renderTimer(const View& view) {
     drawTime(view);
     strcpy(timeText_, view.timeText);
   }
+  if (ringChanged || strcmp(clockText_, view.clockText) != 0) {
+    drawClock(view);
+    strcpy(clockText_, view.clockText);
+  }
   if (accentChanged || label_ != view.label) {
     drawLabel(view, accent);
     label_ = view.label;
@@ -227,6 +231,16 @@ void Renderer::drawTime(const View& view) {
   tft.setTextDatum(MC_DATUM);
   tft.setTextPadding(tft.textWidth("00:00") + 4);
   tft.drawString(view.timeText, kRing.cx, kRing.cy);
+  tft.setTextPadding(0);
+}
+
+// Small clock inside the ring, under the countdown. Only shown while idle.
+void Renderer::drawClock(const View& view) {
+  tft.setTextFont(2);
+  tft.setTextColor(kHint, kBlack);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextPadding(tft.textWidth("00:00") + 4);  // also erases the old text
+  tft.drawString(view.clockText, kRing.cx, kRing.cy + 28, 2);
   tft.setTextPadding(0);
 }
 

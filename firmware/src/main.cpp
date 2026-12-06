@@ -10,6 +10,7 @@
 #include "app.h"
 #include "backlight.h"
 #include "clocksync.h"
+#include "clocktext.h"
 #include "renderer.h"
 #include "stats.h"
 #include "tap.h"
@@ -44,7 +45,6 @@ constexpr uint8_t kBacklightChannel = 1;
 constexpr uint32_t kLdrPeriodMs = 100;
 constexpr uint32_t kLdrLogPeriodMs = 5000;
 constexpr int32_t kTimezoneSeconds = 7 * 3600;  // Thailand (UTC+7), no daylight saving
-constexpr time_t kMinValidEpoch = 1700000000;   // any clock before Nov 2023 is not set yet
 
 // Raw LDR readings for a bright and a dark room. Check the "ldr=" serial log, then adjust.
 // Backlight handles either wiring: the "bright" value may be below the "dark" one.
@@ -110,7 +110,7 @@ void saveStats() {
   Serial.printf("stats saved: day=%u today=%u\n", app.day(), app.stats().today(app.day()));
 }
 
-bool clockIsSet() { return time(nullptr) >= kMinValidEpoch; }
+bool clockIsSet() { return time(nullptr) >= kMinValidEpoch; }  // kMinValidEpoch: clocktext.h
 
 // Wi-Fi is on only while it asks NTP for the time. The ESP32 keeps the clock after that.
 #ifdef HAVE_WIFI_SECRETS
@@ -139,6 +139,9 @@ void runClockSync(uint32_t now) {
 #endif
 
 void updateDay() {
+  char text[6];
+  formatClock(time(nullptr), kTimezoneSeconds, text);  // empty text while the clock is not set
+  app.setClockText(text);
   if (!clockIsSet()) return;
   const uint32_t day = dayFromEpoch(time(nullptr), kTimezoneSeconds);
   if (day != app.day()) {
