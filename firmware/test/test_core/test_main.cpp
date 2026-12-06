@@ -457,6 +457,26 @@ TEST_CASE("App builds a stats view with the date flag, today and the week") {
   CHECK(v.lastWeekday == 2);
 }
 
+TEST_CASE("Stats columns run Sunday to Saturday, one column per weekday") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(19676);  // a Wednesday
+  app.handle(Event::Start, 0);
+  app.tick(3000);  // 1 pomodoro on Wednesday
+  StatsView v = app.statsView();
+  CHECK(v.todayColumn == 3);  // Sun Mon Tue Wed
+  CHECK(v.byWeekday[3] == 1);
+  CHECK(v.byWeekday[0] == 0);
+  CHECK(v.byWeekday[6] == 0);
+
+  // Next Sunday (4 days later): Wednesday is still in the 7-day window, and Sunday is column 0.
+  app.setDay(19680);
+  app.tick(7000);  // short break ends at 4000, the next focus at 7000 (auto-continue)
+  v = app.statsView();
+  CHECK(v.todayColumn == 0);
+  CHECK(v.byWeekday[0] == 1);  // today (Sunday)
+  CHECK(v.byWeekday[3] == 1);  // Wednesday, 4 days ago
+}
+
 #include "clocksync.h"
 
 TEST_CASE("ClockSync begins at boot, finishes on success, and waits 12 hours") {

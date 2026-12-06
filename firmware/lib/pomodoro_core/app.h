@@ -62,6 +62,8 @@ struct StatsView {
   uint16_t total;     // everything in the 7-day store (the only number without a date)
   uint16_t week[DailyStats::kDays];  // day-6 ... today
   int lastWeekday;    // weekday of week[6], 0 = Monday
+  uint16_t byWeekday[7];  // the same 7 days, one column per weekday, Sunday first
+  int todayColumn;        // column of today in byWeekday
 };
 
 class App {

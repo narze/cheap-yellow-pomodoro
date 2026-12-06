@@ -135,6 +135,13 @@ StatsView App::statsView() const {
   v.today = stats_.today(day_);
   stats_.week(day_, v.week);
   v.lastWeekday = weekdayFromDay(day_);
+  // Column 0 is Sunday. weekdayFromDay counts from Monday = 0, so Sunday = 6.
+  for (uint16_t& c : v.byWeekday) c = 0;
+  for (int i = 0; i < DailyStats::kDays; i++) {
+    const int weekday = ((v.lastWeekday - (DailyStats::kDays - 1 - i)) % 7 + 7) % 7;
+    v.byWeekday[(weekday + 1) % 7] = v.week[i];
+  }
+  v.todayColumn = (v.lastWeekday + 1) % 7;
   uint32_t total = 0;
   if (v.hasDate) {
     for (uint16_t c : v.week) total += c;
