@@ -53,7 +53,7 @@ constexpr int kRawYMin = 240, kRawYMax = 3800;
 constexpr uint8_t kBacklightChannel = 1;
 constexpr uint32_t kLdrPeriodMs = 100;
 constexpr uint32_t kLdrLogPeriodMs = 5000;
-constexpr uint32_t kRestoreClockWaitMs = 30000;  // give up on a running save when the clock does not arrive
+constexpr uint32_t kRestoreClockWaitMs = 5 * 60 * 1000;  // give up on a running save when the clock does not arrive
 constexpr int32_t kTimezoneSeconds = 7 * 3600;  // Thailand (UTC+7), no daylight saving
 
 // Raw LDR readings for a bright and a dark room. Check the "ldr=" serial log, then adjust.
@@ -86,6 +86,7 @@ uint32_t lastLdrLogAt = 0;
 uint32_t lastDayCheckAt = 0;
 SavedTimer pendingTimer;  // the timer found in flash at boot, until it is restored
 bool hasPendingTimer = false;
+bool clockSeen = false;  // set once the wall clock is valid
 
 void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
@@ -207,13 +208,20 @@ void restoreTimer(uint32_t now) {
   if (!hasPendingTimer) return;
   if (pendingTimer.running && !clockIsSet()) {
     if (now < kRestoreClockWaitMs) return;
-    Serial.println("timer restore: no clock, giving up");
+    Serial.println("timer restore: no clock after 5 min, giving up");
     hasPendingTimer = false;
     return;
   }
   updateDay();  // stats of a pomodoro that ended while off go to the right day
   Serial.printf("timer restore: %s\n", app.restore(pendingTimer, time(nullptr), now) ? "ok" : "skipped");
   hasPendingTimer = false;
+}
+
+// A timer started before the clock was known was saved as paused. Save it again as soon as the clock is valid.
+void saveTimerWhenClockArrives(uint32_t now) {
+  if (clockSeen || !clockIsSet()) return;
+  clockSeen = true;
+  if (!hasPendingTimer && app.state().running) saveTimer(now);
 }
 
 void setBacklight(uint8_t level) {
@@ -232,6 +240,9 @@ void setup() {
   pinMode(pins::kLedB, OUTPUT);
   setLed(Led::Off);
 
+#ifdef DEBUG_COLD_CLOCK
+  { struct timeval tv = {0, 0}; settimeofday(&tv, nullptr); }  // simulate a power cut: the clock is lost
+#endif
   prefs.begin("pomodoro", false);
   app = App(loadConfig());
   loadStats();
@@ -293,6 +304,7 @@ void loop() {
   if (remote.takeCommand()) backlight.touch(now);  // a command from the phone wakes the screen
 #endif
   restoreTimer(now);
+  saveTimerWhenClockArrives(now);
   app.tick(now);
   if (app.takeTimerChanged()) saveTimer(now);
   if (app.takeConfigChanged()) saveConfig(app.config());

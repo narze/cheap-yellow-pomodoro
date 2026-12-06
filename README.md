@@ -59,7 +59,7 @@ If the backlight level looks wrong, read the `ldr=` lines in the serial log and 
 ## Timer survives a power cut (firmware only)
 
 - The running timer is saved in flash (`Preferences` key `timer`) on every start, pause, reset, skip and phase change. A running phase is stored as a real end time, so it needs the clock (`secrets.h` with Wi-Fi) to continue after boot. Paused and READY timers come back without a clock.
-- After boot the board waits for NTP (up to 30 s), then continues. A phase that ended while the power was off moves on as if the board had been on: auto start settings apply and finished focus phases count in the stats. A timer off for more than 24 hours, or one with no clock, starts in READY.
+- After boot the board waits for NTP (up to 5 minutes), then continues. A phase that ended while the power was off moves on as if the board had been on: auto start settings apply and finished focus phases count in the stats. A timer off for more than 24 hours, or one with no clock, starts in READY.
 - Without Wi-Fi a running timer is saved as paused with the time left.
 - Core logic is in `lib/pomodoro_core/timersave.*` and `App::snapshot` / `App::restore` (native tests).
 
