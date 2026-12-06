@@ -428,3 +428,62 @@ TEST_CASE("App loads saved stats") {
   app.setDay(42);
   CHECK(app.stats().today(42) == 6);
 }
+
+TEST_CASE("barHeight scales to the busiest day and keeps a visible stub") {
+  CHECK(barHeight(0, 10, 50) == 0);
+  CHECK(barHeight(10, 10, 50) == 50);
+  CHECK(barHeight(5, 10, 50) == 25);
+  CHECK(barHeight(1, 100, 50) == 2);   // tiny but visible
+  CHECK(barHeight(3, 0, 50) == 0);     // nothing to scale against
+}
+
+TEST_CASE("App builds a stats view with the date flag, today and the week") {
+  App app(Config{3, 1, 2, 2});
+  app.handle(Event::Start, 0);
+  app.tick(3000);  // day 0: the clock is unknown
+  StatsView v = app.statsView();
+  CHECK_FALSE(v.hasDate);
+  CHECK(v.total == 1);
+
+  App dated(Config{3, 1, 2, 2});
+  dated.setDay(19676);  // a Wednesday
+  dated.handle(Event::Start, 0);
+  dated.tick(3000);
+  v = dated.statsView();
+  CHECK(v.hasDate);
+  CHECK(v.today == 1);
+  CHECK(v.week[6] == 1);
+  CHECK(v.week[5] == 0);
+  CHECK(v.lastWeekday == 2);
+}
+
+#include "clocksync.h"
+
+TEST_CASE("ClockSync begins at boot, finishes on success, and waits 12 hours") {
+  ClockSync sync;
+  CHECK(sync.poll(0, false) == SyncAction::Begin);
+  CHECK(sync.poll(1000, false) == SyncAction::None);   // still connecting
+  CHECK(sync.poll(5000, true) == SyncAction::Finish);  // time arrived
+  CHECK(sync.poll(5001, true) == SyncAction::None);
+  CHECK(sync.poll(5000 + 12u * 3600u * 1000u - 1, false) == SyncAction::None);
+  CHECK(sync.poll(5000 + 12u * 3600u * 1000u, false) == SyncAction::Begin);
+}
+
+TEST_CASE("ClockSync gives up after 30 seconds and retries in 10 minutes") {
+  ClockSync sync;
+  CHECK(sync.poll(0, false) == SyncAction::Begin);
+  CHECK(sync.poll(29999, false) == SyncAction::None);
+  CHECK(sync.poll(30000, false) == SyncAction::Abort);
+  CHECK(sync.poll(30000 + 10u * 60u * 1000u - 1, false) == SyncAction::None);
+  CHECK(sync.poll(30000 + 10u * 60u * 1000u, false) == SyncAction::Begin);
+}
+
+TEST_CASE("ClockSync works across the millis() wrap") {
+  ClockSync sync;
+  const uint32_t t = 0xFFFFFFFFu - 100u;  // 100 ms before the wrap
+  CHECK(sync.poll(t, false) == SyncAction::Begin);     // boot happened at t
+  CHECK(sync.poll(t + 50u, true) == SyncAction::Finish);
+  const uint32_t due = t + 50u + 12u * 3600u * 1000u;  // wraps past zero
+  CHECK(sync.poll(due - 1u, false) == SyncAction::None);
+  CHECK(sync.poll(due, false) == SyncAction::Begin);
+}

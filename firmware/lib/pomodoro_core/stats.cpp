@@ -15,6 +15,12 @@ uint32_t dayFromEpoch(int64_t epochSeconds, int32_t tzOffsetSeconds) {
 
 int weekdayFromDay(uint32_t day) { return static_cast<int>((day + 3u) % 7u); }
 
+int barHeight(uint16_t count, uint16_t maxCount, int maxPixels) {
+  if (count == 0 || maxCount == 0) return 0;
+  const int h = static_cast<int>((static_cast<uint32_t>(count) * static_cast<uint32_t>(maxPixels)) / maxCount);
+  return h < 2 ? 2 : h;
+}
+
 void DailyStats::record(uint32_t day, uint16_t n) {
   uint32_t newest = 0;
   for (const Slot& s : slots_) {

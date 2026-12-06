@@ -129,6 +129,22 @@ View App::view(uint32_t now) const {
   return v;
 }
 
+StatsView App::statsView() const {
+  StatsView v;
+  v.hasDate = day_ > 0;
+  v.today = stats_.today(day_);
+  stats_.week(day_, v.week);
+  v.lastWeekday = weekdayFromDay(day_);
+  uint32_t total = 0;
+  if (v.hasDate) {
+    for (uint16_t c : v.week) total += c;
+  } else {
+    total = stats_.today(0);  // without a date every pomodoro lands on day 0
+  }
+  v.total = static_cast<uint16_t>(total > 9999 ? 9999 : total);
+  return v;
+}
+
 bool App::takeStatsChanged() {
   if (!statsChanged_) return false;
   statsChanged_ = false;

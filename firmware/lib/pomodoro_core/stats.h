@@ -11,6 +11,9 @@ uint32_t dayFromEpoch(int64_t epochSeconds, int32_t tzOffsetSeconds);
 // 0 = Monday ... 6 = Sunday. Day 0 (1970-01-01) was a Thursday.
 int weekdayFromDay(uint32_t day);
 
+// Bar height in pixels for a chart. A day with any pomodoro gets at least 2 px.
+int barHeight(uint16_t count, uint16_t maxCount, int maxPixels);
+
 class DailyStats {
  public:
   static constexpr int kDays = 7;

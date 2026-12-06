@@ -55,6 +55,15 @@ struct Tap {
   UiAction action = UiAction::None;
 };
 
+// What the stats screen shows.
+struct StatsView {
+  bool hasDate;       // false until the shell knows the date: only `total` is meaningful then
+  uint16_t today;
+  uint16_t total;     // everything in the 7-day store (the only number without a date)
+  uint16_t week[DailyStats::kDays];  // day-6 ... today
+  int lastWeekday;    // weekday of week[6], 0 = Monday
+};
+
 class App {
  public:
   explicit App(const Config& config = Config{}) : config_(config), saved_(config) {}
@@ -73,6 +82,7 @@ class App {
   void setDay(uint32_t day) { day_ = day; }
   uint32_t day() const { return day_; }
   const DailyStats& stats() const { return stats_; }
+  StatsView statsView() const;
   bool loadStats(const uint8_t* data, size_t len) { return stats_.fromBytes(data, len); }
   // True once after a pomodoro was added to the stats. The shell then writes them to flash.
   bool takeStatsChanged();
