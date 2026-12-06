@@ -48,6 +48,13 @@ If taps land in the wrong place, change `kRawXMin/kRawXMax/kRawYMin/kRawYMax` in
 
 If the backlight level looks wrong, read the `ldr=` lines in the serial log and set `LDR_BRIGHT_RAW` and `LDR_DARK_RAW` in `firmware/src/main.cpp`.
 
+## Daily statistics (firmware only)
+
+- STATS button (top left, only in IDLE) opens the stats screen: pomodoros done today and a bar chart of the last 7 days. A pomodoro is a focus phase that ends by itself. SKIP and RESET do not count.
+- The 7 days are saved in flash (`Preferences` key `stats`) and survive a power cycle.
+- The board has no clock, so it reads the date from NTP over Wi-Fi at boot and every 12 hours (Wi-Fi is off the rest of the time). Copy `firmware/src/secrets.h.example` to `firmware/src/secrets.h` and set your 2.4 GHz network. Time zone is UTC+7 (`kTimezoneSeconds` in `main.cpp`).
+- Without `secrets.h` or without a network, the screen shows one "TOTAL (NO CLOCK)" count with no days.
+
 ## Not covered by tests
 
 The display driver, the touch calibration and the RGB LED pins. Only a person with the board can check these.
