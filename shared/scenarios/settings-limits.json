@@ -1,0 +1,408 @@
+{
+ "name": "settings values stop at their limits",
+ "steps": [
+  {
+   "at": 0,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "settings"
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC",
+   "expect": {
+    "focusMin": 5
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC"
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC",
+   "expect": {
+    "focusMin": 90
+   }
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC",
+   "expect": {
+    "shortMin": 1
+   }
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC"
+  },
+  {
+   "at": 0,
+   "action": "SHORT_INC",
+   "expect": {
+    "shortMin": 30
+   }
+  },
+  {
+   "at": 0,
+   "action": "LONG_DEC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_DEC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_DEC",
+   "expect": {
+    "longMin": 5
+   }
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC"
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC",
+   "expect": {
+    "longMin": 60
+   }
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC",
+   "expect": {
+    "roundsTotal": 1
+   }
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC"
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_INC",
+   "expect": {
+    "roundsTotal": 8
+   }
+  },
+  {
+   "at": 0,
+   "action": "BACK",
+   "expect": {
+    "screen": "timer",
+    "timeText": "90:00",
+    "focusMin": 90,
+    "shortMin": 30,
+    "longMin": 60,
+    "roundsTotal": 8
+   }
+  }
+ ]
+}

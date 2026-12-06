@@ -45,6 +45,24 @@ Every event first applies `TICK(now)`.
 
 The toggle button sends `START` when its label is `START` or `RESUME`, and `PAUSE` when its label is `PAUSE`.
 
+## Settings screen
+
+The app has two screens: `timer` and `settings`. The app starts on `timer`.
+
+| Action | Behavior |
+|--------|----------|
+| `SETTINGS` (gear button) | Only on `timer` and only in phase `IDLE`: open `settings`. Otherwise no-op. The gear is only visible in `IDLE`. |
+| `BACK` | On `settings`: go to `timer` and save the config. Otherwise no-op. |
+| `FOCUS_INC` / `FOCUS_DEC` | On `settings` only. Focus minutes +5 / -5, range 5 to 90. |
+| `SHORT_INC` / `SHORT_DEC` | Short break minutes +1 / -1, range 1 to 30. |
+| `LONG_INC` / `LONG_DEC` | Long break minutes +5 / -5, range 5 to 60. |
+| `ROUNDS_INC` / `ROUNDS_DEC` | Rounds +1 / -1, range 1 to 8. |
+
+A value stops at its limit (no error, no wrap). Timer events are no-ops on `settings`.
+The new config is used at once (the `IDLE` time text shows the new focus time).
+
+View fields for settings: `screen` (`timer` or `settings`), `focusMin`, `shortMin`, `longMin`, `roundsTotal`.
+
 ## Scenario files
 
 ```jsonc
@@ -52,15 +70,16 @@ The toggle button sends `START` when its label is `START` or `RESUME`, and `PAUS
   "name": "text",
   "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 }, // optional
   "steps": [
-    { "at": 0, "event": "START", "expect": { "phase": "FOCUS" } }
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS" } },
+    { "at": 0, "action": "SETTINGS", "expect": { "screen": "settings" } }
   ]
 }
 ```
 
 - `at` is the absolute time in ms. It never decreases between steps.
 - Use multiples of 250 ms for `at`. The web UI ticks every 250 ms.
-- A step may have `event`, `expect`, or both. `expect` is checked after `event`.
+- A step may have `event` (a timer event) or `action` (a settings action), plus `expect`. `expect` is checked after the event or action.
 - `expect` holds a subset of the view fields, plus `phase`, `running`, `round`.
 - Time starts at 0. The app starts in `IDLE`.
 
-`layout.json` holds the 320x240 screen geometry. The web UI draws from it. The firmware hit-test uses the same values, and a firmware test checks this.
+`layout.json` holds the 320x240 screen geometry, including the gear, the back button and the adjust buttons. The web UI draws from it. The firmware hit-test uses the same values, and a firmware test checks this.

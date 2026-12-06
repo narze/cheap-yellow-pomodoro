@@ -1,0 +1,106 @@
+{
+ "name": "settings screen changes the timer config",
+ "steps": [
+  {
+   "at": 0,
+   "expect": {
+    "screen": "timer",
+    "focusMin": 25,
+    "shortMin": 5,
+    "longMin": 15,
+    "roundsTotal": 4
+   }
+  },
+  {
+   "at": 0,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "settings",
+    "focusMin": 25
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC",
+   "expect": {
+    "focusMin": 30
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC",
+   "expect": {
+    "focusMin": 35
+   }
+  },
+  {
+   "at": 0,
+   "action": "SHORT_DEC",
+   "expect": {
+    "shortMin": 4
+   }
+  },
+  {
+   "at": 0,
+   "action": "LONG_INC",
+   "expect": {
+    "longMin": 20
+   }
+  },
+  {
+   "at": 0,
+   "action": "ROUNDS_DEC",
+   "expect": {
+    "roundsTotal": 3
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_DEC",
+   "expect": {
+    "focusMin": 30
+   }
+  },
+  {
+   "at": 0,
+   "action": "FOCUS_INC",
+   "expect": {
+    "focusMin": 35
+   }
+  },
+  {
+   "at": 0,
+   "action": "BACK",
+   "expect": {
+    "screen": "timer",
+    "phase": "IDLE",
+    "timeText": "35:00",
+    "remainingMs": 2100000,
+    "totalMs": 2100000,
+    "completed": 0,
+    "roundsTotal": 3,
+    "focusMin": 35,
+    "shortMin": 4,
+    "longMin": 20
+   }
+  },
+  {
+   "at": 0,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS",
+    "running": true,
+    "remainingMs": 2100000
+   }
+  },
+  {
+   "at": 2100000,
+   "expect": {
+    "phase": "SHORT_BREAK",
+    "remainingMs": 240000,
+    "totalMs": 240000,
+    "timeText": "04:00"
+   }
+  }
+ ]
+}

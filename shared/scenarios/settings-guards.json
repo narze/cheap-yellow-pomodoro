@@ -1,0 +1,80 @@
+{
+ "name": "settings open only in IDLE and adjust only on the settings screen",
+ "steps": [
+  {
+   "at": 0,
+   "action": "FOCUS_INC",
+   "expect": {
+    "screen": "timer",
+    "focusMin": 25
+   }
+  },
+  {
+   "at": 0,
+   "action": "BACK",
+   "expect": {
+    "screen": "timer"
+   }
+  },
+  {
+   "at": 0,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS",
+    "running": true
+   }
+  },
+  {
+   "at": 1000,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "timer",
+    "phase": "FOCUS",
+    "running": true
+   }
+  },
+  {
+   "at": 1000,
+   "event": "PAUSE",
+   "expect": {
+    "running": false
+   }
+  },
+  {
+   "at": 1000,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "timer",
+    "phase": "FOCUS"
+   }
+  },
+  {
+   "at": 1000,
+   "event": "RESET",
+   "expect": {
+    "phase": "IDLE"
+   }
+  },
+  {
+   "at": 1000,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "settings"
+   }
+  },
+  {
+   "at": 1000,
+   "action": "SETTINGS",
+   "expect": {
+    "screen": "settings"
+   }
+  },
+  {
+   "at": 1000,
+   "action": "BACK",
+   "expect": {
+    "screen": "timer"
+   }
+  }
+ ]
+}
