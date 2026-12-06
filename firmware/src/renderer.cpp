@@ -33,6 +33,7 @@ void drawButton(const Rect& r, const char* text, uint16_t edge, uint16_t textCol
   tft.setTextColor(textColor, kButtonFill);
   tft.setTextDatum(MC_DATUM);
   tft.setTextPadding(0);
+  tft.setTextFont(font);  // clears a free font: TFT_eSPI draws font 1 in the last free font otherwise
   tft.drawString(text, r.x + r.w / 2, r.y + r.h / 2, font);
 }
 }  // namespace
@@ -171,6 +172,7 @@ void Renderer::renderStats(const StatsView& stats) {
     uint16_t maxCount = 0;
     for (uint16_t c : stats.week) if (c > maxCount) maxCount = c;
     static const char* const kDays[7] = {"M", "T", "W", "T", "F", "S", "S"};
+    tft.setTextFont(1);  // the count above used a free font, which font 1 would reuse
     for (int i = 0; i < kBars; i++) {
       const int x = x0 + i * (kBarW + kGap);
       const int h = barHeight(stats.week[i], maxCount, kMaxH);
