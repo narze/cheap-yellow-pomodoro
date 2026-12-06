@@ -1,0 +1,12 @@
+{
+  "name": "skip moves to the next phase and keeps the running flag",
+  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 },
+  "steps": [
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS", "running": true } },
+    { "at": 500, "event": "SKIP", "expect": { "phase": "SHORT_BREAK", "running": true, "round": 1, "completed": 1, "remainingMs": 1000, "led": "green" } },
+    { "at": 1500, "expect": { "phase": "FOCUS", "round": 2, "completed": 1, "remainingMs": 3000 } },
+    { "at": 2000, "event": "SKIP", "expect": { "phase": "LONG_BREAK", "round": 2, "completed": 2, "remainingMs": 2000 } },
+    { "at": 2250, "event": "SKIP", "expect": { "phase": "IDLE", "running": false, "round": 1, "completed": 0, "remainingMs": 3000, "toggleLabel": "START" } },
+    { "at": 2500, "event": "SKIP", "expect": { "phase": "IDLE", "running": false, "round": 1, "remainingMs": 3000 } }
+  ]
+}

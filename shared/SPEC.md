@@ -1,0 +1,66 @@
+# Pomodoro behavior contract
+
+This file is the single source of truth for the web PoC (`web/`) and the firmware (`firmware/`).
+Both sides run the same scenario files in `shared/scenarios/`. If a scenario fails on one side only, that side has a bug.
+
+## Config (seconds)
+
+`focus` (default 1500), `short` (default 300), `long` (default 900), `rounds` (default 4).
+
+## State
+
+`phase` (`IDLE`, `FOCUS`, `SHORT_BREAK`, `LONG_BREAK`), `running`, `round` (1..rounds),
+`endsAt` (only while running), `remaining` (only while paused).
+
+## Events
+
+| Event   | Behavior |
+|---------|----------|
+| `START` | `IDLE`: go to `FOCUS`, round 1, running. Paused: resume (`endsAt = now + remaining`). Running: no-op. |
+| `PAUSE` | Running: store `remaining`, stop. Otherwise no-op. |
+| `RESET` | Go to `IDLE`, round 1, stopped. |
+| `SKIP`  | `IDLE`: no-op. Otherwise end the current phase now and enter the next phase. The running flag does not change. A paused phase stays paused with its full duration. |
+| `TICK`  | While running and `now >= endsAt`, enter the next phase. The next `endsAt` is the old `endsAt` plus the new duration (no drift, a late tick loses no time). Repeat while still expired. |
+
+Every event first applies `TICK(now)`.
+
+## Phase transitions
+
+- `FOCUS` -> `LONG_BREAK` if `round == rounds`, else `SHORT_BREAK`.
+- `SHORT_BREAK` -> `FOCUS`, `round + 1`. It starts at once (auto-continue).
+- `LONG_BREAK` -> `IDLE`, round 1, stopped.
+- A skipped `FOCUS` counts as a completed round.
+
+## View
+
+| Field          | Rule |
+|----------------|------|
+| `remainingMs`  | `IDLE`: focus duration. Running: `endsAt - now`. Paused: `remaining`. |
+| `totalMs`      | Duration of the current phase (focus duration in `IDLE`). |
+| `timeText`     | `MM:SS` of `ceil(remainingMs / 1000)` seconds. |
+| `label`        | `READY`, `FOCUS`, `SHORT BREAK`, `LONG BREAK`. |
+| `completed`    | `IDLE`: 0. `FOCUS`: round - 1. `SHORT_BREAK`: round. `LONG_BREAK`: rounds. |
+| `toggleLabel`  | Running: `PAUSE`. `IDLE`: `START`. Paused: `RESUME`. |
+| `led`          | `IDLE`: `off`. `FOCUS`: `red`. Breaks: `green`. |
+
+The toggle button sends `START` when its label is `START` or `RESUME`, and `PAUSE` when its label is `PAUSE`.
+
+## Scenario files
+
+```jsonc
+{
+  "name": "text",
+  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 }, // optional
+  "steps": [
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS" } }
+  ]
+}
+```
+
+- `at` is the absolute time in ms. It never decreases between steps.
+- Use multiples of 250 ms for `at`. The web UI ticks every 250 ms.
+- A step may have `event`, `expect`, or both. `expect` is checked after `event`.
+- `expect` holds a subset of the view fields, plus `phase`, `running`, `round`.
+- Time starts at 0. The app starts in `IDLE`.
+
+`layout.json` holds the 320x240 screen geometry. The web UI draws from it. The firmware hit-test uses the same values, and a firmware test checks this.

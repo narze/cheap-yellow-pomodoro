@@ -1,0 +1,16 @@
+{
+  "name": "default config is 25/5/15 with a long break after 4 rounds",
+  "steps": [
+    { "at": 0, "expect": { "phase": "IDLE", "remainingMs": 1500000, "timeText": "25:00" } },
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS", "running": true, "remainingMs": 1500000, "totalMs": 1500000, "timeText": "25:00" } },
+    { "at": 250, "expect": { "remainingMs": 1499750, "timeText": "25:00" } },
+    { "at": 1000, "expect": { "remainingMs": 1499000, "timeText": "24:59" } },
+    { "at": 1500000, "expect": { "phase": "SHORT_BREAK", "round": 1, "completed": 1, "remainingMs": 300000, "totalMs": 300000, "timeText": "05:00", "label": "SHORT BREAK" } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "FOCUS", "round": 2, "completed": 1 } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "SHORT_BREAK", "round": 2, "completed": 2 } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "FOCUS", "round": 3, "completed": 2 } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "SHORT_BREAK", "round": 3, "completed": 3 } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "FOCUS", "round": 4, "completed": 3 } },
+    { "at": 1500000, "event": "SKIP", "expect": { "phase": "LONG_BREAK", "round": 4, "completed": 4, "remainingMs": 900000, "totalMs": 900000, "timeText": "15:00", "label": "LONG BREAK", "led": "green" } }
+  ]
+}

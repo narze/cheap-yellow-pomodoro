@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.pio/
+test-results/
+playwright-report/
+.DS_Store
+1[MAN_DIR]/

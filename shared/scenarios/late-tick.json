@@ -1,0 +1,10 @@
+{
+  "name": "a late tick crosses several phases without losing time",
+  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 },
+  "steps": [
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS", "running": true } },
+    { "at": 4500, "expect": { "phase": "FOCUS", "round": 2, "completed": 1, "remainingMs": 2500, "timeText": "00:03" } },
+    { "at": 8500, "expect": { "phase": "LONG_BREAK", "round": 2, "completed": 2, "remainingMs": 500, "timeText": "00:01" } },
+    { "at": 12000, "expect": { "phase": "IDLE", "running": false, "round": 1, "completed": 0, "remainingMs": 3000 } }
+  ]
+}

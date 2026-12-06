@@ -1,0 +1,11 @@
+{
+  "name": "reset returns to IDLE from any phase",
+  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 },
+  "steps": [
+    { "at": 0, "event": "START", "expect": { "phase": "FOCUS", "running": true } },
+    { "at": 1000, "event": "RESET", "expect": { "phase": "IDLE", "running": false, "round": 1, "completed": 0, "remainingMs": 3000, "label": "READY", "led": "off" } },
+    { "at": 2000, "event": "START", "expect": { "phase": "FOCUS", "running": true, "remainingMs": 3000 } },
+    { "at": 6000, "expect": { "phase": "FOCUS", "round": 2, "completed": 1 } },
+    { "at": 6000, "event": "RESET", "expect": { "phase": "IDLE", "running": false, "round": 1, "completed": 0, "remainingMs": 3000 } }
+  ]
+}
