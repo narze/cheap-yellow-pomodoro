@@ -28,6 +28,19 @@ Every file in `shared/scenarios/` runs four times:
 
 A behavior change goes in `shared/SPEC.md` and a scenario first. Then both sides must pass.
 
-## Not covered yet
+## Flash the board
 
-Real hardware: the display driver, XPT2046 touch, RGB LED pins and the `esp32dev` build (Phase 0 and 1 in the handoff). The firmware shell must only feed `App::onTouch` and `App::tick` with `millis()`, and draw `App::view()`.
+```sh
+~/.local/share/mise/installs/pipx-platformio/*/platformio/bin/python -m pip install intelhex   # once, esptool needs it
+mise exec -- pio run -e cyd -t upload --upload-port /dev/cu.usbserial-10
+mise exec -- pio device monitor -e cyd --port /dev/cu.usbserial-10      # serial log: taps, phase changes
+```
+
+The `cyd` environment in `firmware/platformio.ini` holds the pin map and the panel driver.
+If the screen is white or has wrong colors, try `-DTFT_INVERSION_ON`, or `-DST7789_DRIVER` instead of `-DILI9341_2_DRIVER`.
+If taps land in the wrong place, change `kRawXMin/kRawXMax/kRawYMin/kRawYMax` in `firmware/src/main.cpp`.
+
+## Not covered by tests
+
+The display driver, the touch calibration and the RGB LED pins. Only a person with the board can check these.
+`firmware/src/` is a thin shell: it feeds `App::onTouch` and `App::tick` with `millis()`, and draws `App::view()`.

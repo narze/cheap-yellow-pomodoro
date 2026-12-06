@@ -64,3 +64,49 @@ TEST_CASE("event names map both ways") {
   CHECK(eventFromName("SKIP") == Event::Skip);
   CHECK(eventFromName("nope") == Event::None);
 }
+
+#include "tap.h"
+
+TEST_CASE("TapDetector fires once on release with the last coordinates") {
+  TapDetector tap;
+  int x = 0, y = 0;
+  CHECK_FALSE(tap.update(true, 100, 200, 1000, x, y));  // press
+  CHECK_FALSE(tap.update(true, 102, 201, 1020, x, y));  // still down
+  CHECK_FALSE(tap.update(true, 101, 199, 1050, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, 1060, x, y));     // brief release, debounced
+  CHECK_FALSE(tap.update(false, 0, 0, 1080, x, y));
+  CHECK(tap.update(false, 0, 0, 1100, x, y));           // 50 ms after the last press sample
+  CHECK(x == 101);
+  CHECK(y == 199);
+  CHECK_FALSE(tap.update(false, 0, 0, 1200, x, y));     // no second event
+}
+
+TEST_CASE("TapDetector ignores a touch shorter than the minimum press") {
+  TapDetector tap;
+  int x = 0, y = 0;
+  CHECK_FALSE(tap.update(true, 10, 10, 1000, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, 1010, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, 1100, x, y));
+}
+
+TEST_CASE("TapDetector bridges a flicker inside one press") {
+  TapDetector tap;
+  int x = 0, y = 0;
+  CHECK_FALSE(tap.update(true, 50, 60, 1000, x, y));
+  CHECK_FALSE(tap.update(true, 50, 60, 1040, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, 1050, x, y));  // flicker
+  CHECK_FALSE(tap.update(true, 52, 61, 1060, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, 1090, x, y));
+  CHECK(tap.update(false, 0, 0, 1110, x, y));
+  CHECK(x == 52);
+}
+
+TEST_CASE("TapDetector works across the millis() wrap") {
+  TapDetector tap;
+  int x = 0, y = 0;
+  const uint32_t t = 0xFFFFFFFFu - 20u;
+  CHECK_FALSE(tap.update(true, 5, 6, t, x, y));
+  CHECK_FALSE(tap.update(true, 5, 6, t + 40u, x, y));
+  CHECK_FALSE(tap.update(false, 0, 0, t + 50u, x, y));
+  CHECK(tap.update(false, 0, 0, t + 100u, x, y));
+}
