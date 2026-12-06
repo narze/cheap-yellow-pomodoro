@@ -16,6 +16,7 @@
 #include "renderer.h"
 #include "stats.h"
 #include "tap.h"
+#include "timersave.h"
 
 // Wi-Fi is optional. Copy src/secrets.h.example to src/secrets.h to get the date (NTP) for daily stats.
 // Without it the stats screen shows one total with no days.
@@ -52,6 +53,7 @@ constexpr int kRawYMin = 240, kRawYMax = 3800;
 constexpr uint8_t kBacklightChannel = 1;
 constexpr uint32_t kLdrPeriodMs = 100;
 constexpr uint32_t kLdrLogPeriodMs = 5000;
+constexpr uint32_t kRestoreClockWaitMs = 30000;  // give up on a running save when the clock does not arrive
 constexpr int32_t kTimezoneSeconds = 7 * 3600;  // Thailand (UTC+7), no daylight saving
 
 // Raw LDR readings for a bright and a dark room. Check the "ldr=" serial log, then adjust.
@@ -82,6 +84,8 @@ uint8_t lastLevel = 255;
 uint32_t lastLdrAt = 0;
 uint32_t lastLdrLogAt = 0;
 uint32_t lastDayCheckAt = 0;
+SavedTimer pendingTimer;  // the timer found in flash at boot, until it is restored
+bool hasPendingTimer = false;
 
 void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
@@ -124,6 +128,21 @@ void saveStats() {
   app.stats().toBytes(blob);
   prefs.putBytes("stats", blob, sizeof(blob));
   Serial.printf("stats saved: day=%u today=%u\n", app.day(), app.stats().today(app.day()));
+}
+
+void loadPendingTimer() {
+  uint8_t blob[kTimerBlobSize];
+  if (!prefs.isKey("timer") || prefs.getBytesLength("timer") != sizeof(blob)) return;
+  prefs.getBytes("timer", blob, sizeof(blob));
+  hasPendingTimer = fromBytes(blob, sizeof(blob), pendingTimer);
+  Serial.printf("timer in flash: %s\n", hasPendingTimer ? phaseName(pendingTimer.phase) : "ignored (bad data)");
+}
+
+void saveTimer(uint32_t now) {
+  uint8_t blob[kTimerBlobSize];
+  toBytes(app.snapshot(time(nullptr), now), blob);
+  prefs.putBytes("timer", blob, sizeof(blob));
+  Serial.println("timer saved");
 }
 
 bool clockIsSet() { return time(nullptr) >= kMinValidEpoch; }  // kMinValidEpoch: clocktext.h
@@ -183,6 +202,20 @@ void updateDay() {
   }
 }
 
+// A paused or idle save comes back at once. A running one needs the wall clock (NTP) to know how long the power was off.
+void restoreTimer(uint32_t now) {
+  if (!hasPendingTimer) return;
+  if (pendingTimer.running && !clockIsSet()) {
+    if (now < kRestoreClockWaitMs) return;
+    Serial.println("timer restore: no clock, giving up");
+    hasPendingTimer = false;
+    return;
+  }
+  updateDay();  // stats of a pomodoro that ended while off go to the right day
+  Serial.printf("timer restore: %s\n", app.restore(pendingTimer, time(nullptr), now) ? "ok" : "skipped");
+  hasPendingTimer = false;
+}
+
 void setBacklight(uint8_t level) {
   if (level == lastLevel) return;
   lastLevel = level;
@@ -202,6 +235,7 @@ void setup() {
   prefs.begin("pomodoro", false);
   app = App(loadConfig());
   loadStats();
+  loadPendingTimer();
 
   touchSpi.begin(pins::kTouchClk, pins::kTouchMiso, pins::kTouchMosi, pins::kTouchCs);
   touch.begin(touchSpi);
@@ -258,7 +292,9 @@ void loop() {
   remote.handle();
   if (remote.takeCommand()) backlight.touch(now);  // a command from the phone wakes the screen
 #endif
+  restoreTimer(now);
   app.tick(now);
+  if (app.takeTimerChanged()) saveTimer(now);
   if (app.takeConfigChanged()) saveConfig(app.config());
   if (app.takeStatsChanged()) saveStats();
 #if defined(HAVE_WIFI_SECRETS) && !defined(HAVE_REMOTE)

@@ -56,6 +56,13 @@ If the backlight level looks wrong, read the `ldr=` lines in the serial log and 
 - In READY the local time (HH:MM) shows small inside the ring, under the countdown. It is hidden while a phase runs and until the clock is set.
 - Without `secrets.h` or without a network, the screen shows one "TOTAL (NO CLOCK)" count with no days.
 
+## Timer survives a power cut (firmware only)
+
+- The running timer is saved in flash (`Preferences` key `timer`) on every start, pause, reset, skip and phase change. A running phase is stored as a real end time, so it needs the clock (`secrets.h` with Wi-Fi) to continue after boot. Paused and READY timers come back without a clock.
+- After boot the board waits for NTP (up to 30 s), then continues. A phase that ended while the power was off moves on as if the board had been on: auto start settings apply and finished focus phases count in the stats. A timer off for more than 24 hours, or one with no clock, starts in READY.
+- Without Wi-Fi a running timer is saved as paused with the time left.
+- Core logic is in `lib/pomodoro_core/timersave.*` and `App::snapshot` / `App::restore` (native tests).
+
 ## Phone remote (firmware only, opt-in)
 
 - Add `#define REMOTE_TOKEN "<long random string>"` to `firmware/src/secrets.h` and flash. The board then serves a control page at `http://pomodoro.local/?k=<token>` (or its IP, printed in the serial log). Open it on a phone on the same Wi-Fi and bookmark it.
