@@ -110,3 +110,45 @@ TEST_CASE("TapDetector works across the millis() wrap") {
   CHECK_FALSE(tap.update(false, 0, 0, t + 50u, x, y));
   CHECK(tap.update(false, 0, 0, t + 100u, x, y));
 }
+
+#include "beeper.h"
+
+TEST_CASE("Beeper is silent until played") {
+  Beeper b;
+  CHECK(b.frequency(0) == 0);
+  CHECK(b.frequency(12345) == 0);
+}
+
+TEST_CASE("Beeper plays the tone for the given time, then stops") {
+  Beeper b;
+  b.play(2400, 30, 1000);
+  CHECK(b.frequency(1000) == 2400);
+  CHECK(b.frequency(1029) == 2400);
+  CHECK(b.frequency(1030) == 0);
+  CHECK(b.frequency(5000) == 0);
+}
+
+TEST_CASE("Beeper restarts when played again") {
+  Beeper b;
+  b.play(2400, 30, 1000);
+  b.play(1800, 30, 1020);
+  CHECK(b.frequency(1040) == 1800);
+  CHECK(b.frequency(1050) == 0);
+}
+
+TEST_CASE("Beeper works across the millis() wrap") {
+  Beeper b;
+  const uint32_t t = 0xFFFFFFFFu - 10u;
+  b.play(2400, 30, t);
+  CHECK(b.frequency(t + 20u) == 2400);
+  CHECK(b.frequency(t + 40u) == 0);
+}
+
+TEST_CASE("Only a tap on a button makes a click") {
+  CHECK(wantsClick(Event::Start));
+  CHECK(wantsClick(Event::Pause));
+  CHECK(wantsClick(Event::Reset));
+  CHECK(wantsClick(Event::Skip));
+  CHECK_FALSE(wantsClick(Event::None));
+  CHECK_FALSE(wantsClick(Event::Tick));
+}
