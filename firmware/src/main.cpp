@@ -2,6 +2,7 @@
 // This file only wires hardware: touch in, display + LED + backlight out, flash storage, millis() as the clock.
 #include <Arduino.h>
 #include <Preferences.h>
+#include <ESPmDNS.h>
 #include <SPI.h>
 #include <WiFi.h>
 #include <XPT2046_Touchscreen.h>
@@ -11,6 +12,7 @@
 #include "backlight.h"
 #include "clocksync.h"
 #include "clocktext.h"
+#include "remote_server.h"
 #include "renderer.h"
 #include "stats.h"
 #include "tap.h"
@@ -20,6 +22,12 @@
 #if __has_include("secrets.h")
 #include "secrets.h"
 #define HAVE_WIFI_SECRETS 1
+// Define REMOTE_TOKEN in secrets.h to turn on the phone remote. Wi-Fi then stays on all the time
+// (more power than the short NTP sync) and the board serves a control page at http://pomodoro.local/?k=<token>.
+#ifdef REMOTE_TOKEN
+#define HAVE_REMOTE 1
+static_assert(sizeof(REMOTE_TOKEN) > 1, "REMOTE_TOKEN must not be empty");
+#endif
 #endif
 
 using namespace pomodoro;
@@ -62,6 +70,9 @@ Renderer renderer;
 App app;
 TapDetector taps;
 ClockSync clockSync;
+#ifdef HAVE_REMOTE
+RemoteServer remote;
+#endif
 Backlight backlight;
 Phase lastPhase = Phase::Idle;
 bool lastRunning = false;
@@ -113,7 +124,7 @@ void saveStats() {
 bool clockIsSet() { return time(nullptr) >= kMinValidEpoch; }  // kMinValidEpoch: clocktext.h
 
 // Wi-Fi is on only while it asks NTP for the time. The ESP32 keeps the clock after that.
-#ifdef HAVE_WIFI_SECRETS
+#if defined(HAVE_WIFI_SECRETS) && !defined(HAVE_REMOTE)
 void runClockSync(uint32_t now) {
   switch (clockSync.poll(now, clockIsSet())) {
     case SyncAction::Begin:
@@ -135,6 +146,23 @@ void runClockSync(uint32_t now) {
     case SyncAction::None:
       break;
   }
+}
+#endif
+
+#ifdef HAVE_REMOTE
+// Wi-Fi stays on. SNTP (started by configTime) keeps the clock right, so ClockSync is not used.
+void startRemote() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname("pomodoro");
+  WiFi.setAutoReconnect(true);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) {
+    Serial.printf("wifi: connected, http://%s/\n", WiFi.localIP().toString().c_str());
+    if (MDNS.begin("pomodoro")) MDNS.addService("http", "tcp", 80);
+  }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  configTime(kTimezoneSeconds, 0, "pool.ntp.org", "time.google.com");
+  remote.begin(&app, REMOTE_TOKEN);
+  Serial.println("remote: on (http://pomodoro.local/?k=<token>)");
 }
 #endif
 
@@ -187,6 +215,9 @@ void setup() {
   analogSetPinAttenuation(pins::kLdr, ADC_11db);
   backlight.sampleLdr(analogRead(pins::kLdr));
 
+#ifdef HAVE_REMOTE
+  startRemote();
+#endif
   Serial.println("ready");
 }
 
@@ -218,10 +249,14 @@ void loop() {
     }
   }
 
+#ifdef HAVE_REMOTE
+  remote.handle();
+  if (remote.takeCommand()) backlight.touch(now);  // a command from the phone wakes the screen
+#endif
   app.tick(now);
   if (app.takeConfigChanged()) saveConfig(app.config());
   if (app.takeStatsChanged()) saveStats();
-#ifdef HAVE_WIFI_SECRETS
+#if defined(HAVE_WIFI_SECRETS) && !defined(HAVE_REMOTE)
   runClockSync(now);
 #endif
   if (now - lastDayCheckAt >= 1000) {

@@ -56,6 +56,15 @@ If the backlight level looks wrong, read the `ldr=` lines in the serial log and 
 - In READY the local time (HH:MM) shows small inside the ring, under the countdown. It is hidden while a phase runs and until the clock is set.
 - Without `secrets.h` or without a network, the screen shows one "TOTAL (NO CLOCK)" count with no days.
 
+## Phone remote (firmware only, opt-in)
+
+- Add `#define REMOTE_TOKEN "<long random string>"` to `firmware/src/secrets.h` and flash. The board then serves a control page at `http://pomodoro.local/?k=<token>` (or its IP, printed in the serial log). Open it on a phone on the same Wi-Fi and bookmark it.
+- The page shows the time, phase, round and pomodoro count, and has RESET, START/PAUSE and SKIP buttons. It polls once a second.
+- API: `GET /api/status?k=T` returns JSON. `POST /api/cmd?k=T&c=start|pause|reset|skip` runs a command (same rules as the touch buttons). A wrong or missing token gets 403.
+- The token is a shared secret over plain HTTP on your LAN. Do not forward the port to the internet.
+- Cost: Wi-Fi stays on all the time, so the board draws more power (plan on less battery runtime). In this mode the clock comes from continuous SNTP, not the boot sync.
+- Core logic is in `lib/pomodoro_core/remote.*` (native tests). The page is `firmware/src/remote_page.h`, and `web/e2e/remote.spec.ts` runs it in Chromium against a fake board.
+
 ## Not covered by tests
 
 The display driver, the touch calibration and the RGB LED pins. Only a person with the board can check these.
