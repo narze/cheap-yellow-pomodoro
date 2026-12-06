@@ -12,11 +12,17 @@ export type Expect = Partial<{
   label: string
   toggleLabel: string
   led: string
+  screen: string
+  focusMin: number
+  shortMin: number
+  longMin: number
+  roundsTotal: number
 }>
 
 export interface Step {
   at: number
   event?: 'START' | 'PAUSE' | 'RESET' | 'SKIP'
+  action?: string
   expect?: Expect
 }
 
