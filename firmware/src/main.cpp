@@ -98,7 +98,7 @@ void saveConfig(const Config& c) {
 
 void loadStats() {
   uint8_t blob[DailyStats::kBlobSize];
-  if (prefs.getBytesLength("stats") != sizeof(blob)) return;
+  if (!prefs.isKey("stats") || prefs.getBytesLength("stats") != sizeof(blob)) return;  // isKey: no error log on first boot
   prefs.getBytes("stats", blob, sizeof(blob));
   Serial.printf("stats %s\n", app.loadStats(blob, sizeof(blob)) ? "loaded" : "ignored (bad data)");
 }
