@@ -161,3 +161,116 @@ TEST_CASE("a saved config outside the limits is repaired") {
   CHECK(fine.focus == 1500u);
   CHECK(fine.rounds == 4);
 }
+
+#include "backlight.h"
+
+namespace {
+// Bright room reads 300, dark room reads 3000 (the mapping also works the other way round).
+Backlight::Params params() {
+  Backlight::Params p;
+  p.ldrBright = 300;
+  p.ldrDark = 3000;
+  return p;
+}
+}  // namespace
+
+TEST_CASE("Backlight is at full level in a bright room") {
+  Backlight b(params());
+  b.touch(0);
+  b.sampleLdr(300);
+  CHECK(b.level(1000, false) == params().maxLevel);
+}
+
+TEST_CASE("Backlight goes to the minimum level in a dark room") {
+  Backlight b(params());
+  b.touch(0);
+  b.sampleLdr(3000);
+  CHECK(b.level(1000, false) == params().minLevel);
+}
+
+TEST_CASE("Backlight follows the light linearly between the ends") {
+  Backlight::Params p = params();
+  p.minLevel = 40;
+  p.maxLevel = 240;
+  Backlight b(p);
+  b.touch(0);
+  b.sampleLdr(1650);  // halfway between 300 and 3000
+  CHECK(b.level(0, false) == 140);
+}
+
+TEST_CASE("Backlight works when the sensor is wired the other way") {
+  Backlight::Params p = params();
+  p.ldrBright = 3000;
+  p.ldrDark = 300;
+  Backlight b(p);
+  b.touch(0);
+  b.sampleLdr(3000);
+  CHECK(b.level(0, false) == p.maxLevel);
+  Backlight d(p);
+  d.touch(0);
+  d.sampleLdr(300);
+  CHECK(d.level(0, false) == p.minLevel);
+}
+
+TEST_CASE("Backlight clamps readings outside the calibrated range") {
+  Backlight b(params());
+  b.touch(0);
+  b.sampleLdr(0);
+  CHECK(b.level(0, false) == params().maxLevel);
+  Backlight d(params());
+  d.touch(0);
+  d.sampleLdr(4095);
+  CHECK(d.level(0, false) == params().minLevel);
+}
+
+TEST_CASE("Backlight smooths sudden light changes") {
+  Backlight b(params());
+  b.touch(0);
+  b.sampleLdr(300);   // seeds at full level
+  b.sampleLdr(3000);  // lamp off: one sample must not drop to the minimum
+  CHECK(b.level(0, false) > params().minLevel);
+  CHECK(b.level(0, false) < params().maxLevel);
+  for (int i = 0; i < 100; i++) b.sampleLdr(3000);
+  CHECK(b.level(0, false) == params().minLevel);
+}
+
+TEST_CASE("Backlight dims after a quiet time and a touch wakes it") {
+  Backlight::Params p = params();
+  Backlight b(p);
+  b.touch(1000);
+  b.sampleLdr(300);
+  CHECK(b.level(1000 + p.dimAfterMs - 1, true) == p.maxLevel);
+  CHECK(b.level(1000 + p.dimAfterMs, true) == p.dimLevel);
+  b.touch(1000 + p.dimAfterMs + 5);
+  CHECK(b.level(1000 + p.dimAfterMs + 6, true) == p.maxLevel);
+}
+
+TEST_CASE("Backlight never goes darker than the room allows when dimming") {
+  Backlight::Params p = params();
+  Backlight b(p);
+  b.touch(0);
+  b.sampleLdr(3000);  // dark room: ambient is already below the dim level
+  p.dimLevel = 100;
+  CHECK(b.level(p.dimAfterMs, true) <= p.minLevel);
+}
+
+TEST_CASE("Backlight turns off after a long quiet time, but not while the timer runs") {
+  Backlight::Params p = params();
+  Backlight b(p);
+  b.touch(0);
+  b.sampleLdr(300);
+  CHECK(b.level(p.sleepAfterMs, false) == 0);
+  CHECK(b.asleep(p.sleepAfterMs, false));
+  CHECK(b.level(p.sleepAfterMs, true) == p.dimLevel);
+  CHECK_FALSE(b.asleep(p.sleepAfterMs, true));
+}
+
+TEST_CASE("Backlight timing works across the millis() wrap") {
+  Backlight::Params p = params();
+  Backlight b(p);
+  const uint32_t t = 0xFFFFFFFFu - 1000u;
+  b.touch(t);
+  b.sampleLdr(300);
+  CHECK(b.level(t + p.dimAfterMs - 1, true) == p.maxLevel);
+  CHECK(b.level(t + p.dimAfterMs, true) == p.dimLevel);
+}
