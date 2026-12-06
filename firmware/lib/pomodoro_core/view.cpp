@@ -43,7 +43,8 @@ View buildView(const State& state, uint32_t now, const Config& config) {
   else v.remainingMs = state.remaining;
   formatTime(v.remainingMs, v.timeText);
   v.label = labelFor(state.phase);
-  v.toggleLabel = state.running ? "PAUSE" : (state.phase == Phase::Idle ? "START" : "RESUME");
+  // A paused phase that has not started yet (full duration left) says START, one that was paused says RESUME.
+  v.toggleLabel = state.running ? "PAUSE" : (state.phase == Phase::Idle || state.remaining == v.totalMs ? "START" : "RESUME");
   v.led = state.phase == Phase::Idle ? Led::Off : (state.phase == Phase::Focus ? Led::Red : Led::Green);
   v.pomodoros = state.focusDone;
   v.screen = Screen::Timer;
@@ -51,6 +52,8 @@ View buildView(const State& state, uint32_t now, const Config& config) {
   v.shortMin = static_cast<uint8_t>((config.shortBreak + 30u) / 60u);
   v.longMin = static_cast<uint8_t>((config.longBreak + 30u) / 60u);
   v.roundsTotal = config.rounds;
+  v.autoBreak = config.autoBreak;
+  v.autoFocus = config.autoFocus;
   return v;
 }
 

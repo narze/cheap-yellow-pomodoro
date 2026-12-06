@@ -5,7 +5,8 @@ Both sides run the same scenario files in `shared/scenarios/`. If a scenario fai
 
 ## Config (seconds)
 
-`focus` (default 1500), `short` (default 300), `long` (default 900), `rounds` (default 4).
+`focus` (default 1500), `short` (default 300), `long` (default 900), `rounds` (default 4),
+`autoBreak` (default true), `autoFocus` (default true).
 
 ## State
 
@@ -20,16 +21,23 @@ Both sides run the same scenario files in `shared/scenarios/`. If a scenario fai
 | `PAUSE` | Running: store `remaining`, stop. Otherwise no-op. |
 | `RESET` | Stop and go to `IDLE`. The finished rounds stay: `IDLE` keeps `round = completed + 1`, so the next `START` goes on with the next round (the dots stay filled). `RESET` in `IDLE` clears them (round 1). After a long break the cycle is over, so `RESET` there gives round 1. If `rounds` was lowered below the kept round, the cycle starts over at round 1. |
 | `SKIP`  | `IDLE`: no-op. Otherwise end the current phase now and enter the next phase. The running flag does not change. A paused phase stays paused with its full duration. |
-| `TICK`  | While running and `now >= endsAt`, enter the next phase. The next `endsAt` is the old `endsAt` plus the new duration (no drift, a late tick loses no time). Repeat while still expired. |
+| `TICK`  | While running and `now >= endsAt`, enter the next phase. The next `endsAt` is the old `endsAt` plus the new duration (no drift, a late tick loses no time). Repeat while still expired. If the new phase is not allowed to start by itself (see Auto start), it enters paused with its full duration and waits for `START`. |
 
 Every event first applies `TICK(now)`.
 
 ## Phase transitions
 
 - `FOCUS` -> `LONG_BREAK` if `round == rounds`, else `SHORT_BREAK`.
-- `SHORT_BREAK` -> `FOCUS`, `round + 1`. It starts at once (auto-continue).
+- `SHORT_BREAK` -> `FOCUS`, `round + 1`.
 - `LONG_BREAK` -> `IDLE`, round 1, stopped.
 - A skipped `FOCUS` counts as a completed round.
+
+## Auto start
+
+- `autoBreak`: when a `FOCUS` phase ends by itself, the break (short or long) starts at once. If false, the break waits paused with its full duration until `START`.
+- `autoFocus`: when a `SHORT_BREAK` ends by itself, the next `FOCUS` starts at once. If false, it waits paused with its full duration until `START`.
+- The end of a `LONG_BREAK` always goes to `IDLE`. `SKIP` keeps the running flag as before and ignores these settings.
+- A pomodoro still counts when its `FOCUS` ends by itself, even if the break waits.
 
 ## View
 
@@ -40,7 +48,7 @@ Every event first applies `TICK(now)`.
 | `timeText`     | `MM:SS` of `ceil(remainingMs / 1000)` seconds. |
 | `label`        | `READY`, `FOCUS`, `SHORT BREAK`, `LONG BREAK`. |
 | `completed`    | `IDLE`: round - 1 (0 when round is above `rounds`). `FOCUS`: round - 1. `SHORT_BREAK`: round. `LONG_BREAK`: rounds. |
-| `toggleLabel`  | Running: `PAUSE`. `IDLE`: `START`. Paused: `RESUME`. |
+| `toggleLabel`  | Running: `PAUSE`. `IDLE`: `START`. Paused with the full duration left (a phase that waits for `START`): `START`. Paused with less left: `RESUME`. |
 | `led`          | `IDLE`: `off`. `FOCUS`: `red`. Breaks: `green`. |
 | `pomodoros`    | Number of `FOCUS` phases that ended by themselves (timer expiry) since the app started. `SKIP` and `RESET` do not count, and `RESET` does not clear it. |
 
@@ -58,11 +66,12 @@ The app has two screens: `timer` and `settings`. The app starts on `timer`.
 | `SHORT_INC` / `SHORT_DEC` | Short break minutes +1 / -1, range 1 to 30. |
 | `LONG_INC` / `LONG_DEC` | Long break minutes +5 / -5, range 5 to 60. |
 | `ROUNDS_INC` / `ROUNDS_DEC` | Rounds +1 / -1, range 1 to 8. |
+| `AUTO_BREAK_TOGGLE` / `AUTO_FOCUS_TOGGLE` | Switch `autoBreak` / `autoFocus` on or off. On `settings` only. |
 
 A value stops at its limit (no error, no wrap). Timer events are no-ops on `settings`.
 The new config is used at once (the `IDLE` time text shows the new focus time).
 
-View fields for settings: `screen` (`timer` or `settings`), `focusMin`, `shortMin`, `longMin`, `roundsTotal`.
+View fields for settings: `screen` (`timer` or `settings`), `focusMin`, `shortMin`, `longMin`, `roundsTotal`, `autoBreak`, `autoFocus`.
 
 ## Statistics (firmware only)
 
@@ -74,7 +83,7 @@ The web PoC has no stats screen. Only the `pomodoros` counter above is shared.
 ```jsonc
 {
   "name": "text",
-  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2 }, // optional
+  "config": { "focus": 3, "short": 1, "long": 2, "rounds": 2, "autoBreak": false }, // optional, the flags are optional too
   "steps": [
     { "at": 0, "event": "START", "expect": { "phase": "FOCUS" } },
     { "at": 0, "action": "SETTINGS", "expect": { "screen": "settings" } }

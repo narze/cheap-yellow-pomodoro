@@ -9,6 +9,10 @@ export interface Config {
   short: number
   long: number
   rounds: number
+  /** A break starts by itself when its focus phase ends. Otherwise it waits for START. */
+  autoBreak: boolean
+  /** The next focus starts by itself when a short break ends. Otherwise it waits for START. */
+  autoFocus: boolean
 }
 
 export interface State {
@@ -23,7 +27,7 @@ export interface State {
   focusDone: number
 }
 
-export const DEFAULT_CONFIG: Config = { focus: 1500, short: 300, long: 900, rounds: 4 }
+export const DEFAULT_CONFIG: Config = { focus: 1500, short: 300, long: 900, rounds: 4, autoBreak: true, autoFocus: true }
 
 export function initialState(): State {
   return { phase: 'IDLE', running: false, round: 1, endsAt: 0, remaining: 0, focusDone: 0 }
@@ -83,10 +87,16 @@ function tick(state: State, now: number, config: Config): State {
   while (s.running && now >= s.endsAt) {
     const next = nextPhase(s, config)
     const focusDone = s.phase === 'FOCUS' ? s.focusDone + 1 : s.focusDone
-    s =
-      next.phase === 'IDLE'
-        ? idle(s)
-        : { ...s, ...next, focusDone, endsAt: s.endsAt + phaseMs(next.phase, config) }
+    if (next.phase === 'IDLE') {
+      s = idle(s)
+      continue
+    }
+    const ms = phaseMs(next.phase, config)
+    const auto = s.phase === 'FOCUS' ? config.autoBreak : config.autoFocus
+    // Auto: carry the overshoot, no drift. Not auto: wait paused with the full duration.
+    s = auto
+      ? { ...s, ...next, focusDone, endsAt: s.endsAt + ms }
+      : { ...s, ...next, focusDone, running: false, remaining: ms }
   }
   return s
 }

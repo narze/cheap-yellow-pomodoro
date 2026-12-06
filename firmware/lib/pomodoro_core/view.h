@@ -24,6 +24,8 @@ struct View {
   uint8_t shortMin;
   uint8_t longMin;
   uint8_t roundsTotal;
+  bool autoBreak;     // config: a break starts by itself
+  bool autoFocus;     // config: the next focus starts by itself
   char clockText[6];  // "HH:MM" for the idle clock, empty when hidden or unknown. Set by App.
 };
 

@@ -29,6 +29,12 @@ export function formatTime(ms: number): string {
   return `${mm}:${ss}`
 }
 
+// A paused phase that has not started yet (full duration left) says START, one that was paused says RESUME.
+function toggleLabel(state: State, totalMs: number): View['toggleLabel'] {
+  if (state.running) return 'PAUSE'
+  return state.phase === 'IDLE' || state.remaining === totalMs ? 'START' : 'RESUME'
+}
+
 export function buildView(state: State, now: number, config: Config): View {
   const totalMs = phaseMs(state.phase, config)
   const remainingMs =
@@ -42,7 +48,7 @@ export function buildView(state: State, now: number, config: Config): View {
     totalMs,
     timeText: formatTime(remainingMs),
     label: LABELS[state.phase],
-    toggleLabel: state.running ? 'PAUSE' : state.phase === 'IDLE' ? 'START' : 'RESUME',
+    toggleLabel: toggleLabel(state, totalMs),
     pomodoros: state.focusDone,
     led: state.phase === 'IDLE' ? 'off' : state.phase === 'FOCUS' ? 'red' : 'green',
   }

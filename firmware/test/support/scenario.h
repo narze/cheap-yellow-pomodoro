@@ -35,6 +35,8 @@ inline pomodoro::Config configFrom(JsonVariantConst json) {
   config.shortBreak = json["short"].as<uint32_t>();
   config.longBreak = json["long"].as<uint32_t>();
   config.rounds = json["rounds"].as<uint8_t>();
+  if (!json["autoBreak"].isNull()) config.autoBreak = json["autoBreak"].as<bool>();
+  if (!json["autoFocus"].isNull()) config.autoFocus = json["autoFocus"].as<bool>();
   return config;
 }
 
@@ -70,6 +72,8 @@ inline void checkExpect(const pomodoro::View& v, JsonObjectConst expect) {
     else if (key == "longMin") CHECK(v.longMin == kv.value().as<int>());
     else if (key == "roundsTotal") CHECK(v.roundsTotal == kv.value().as<int>());
     else if (key == "pomodoros") CHECK(v.pomodoros == kv.value().as<uint32_t>());
+    else if (key == "autoBreak") CHECK(v.autoBreak == kv.value().as<bool>());
+    else if (key == "autoFocus") CHECK(v.autoFocus == kv.value().as<bool>());
     else if (key == "led") CHECK(std::string(pomodoro::ledName(v.led)) == kv.value().as<std::string>());
     else FAIL("unknown expect key: " << key);
   }

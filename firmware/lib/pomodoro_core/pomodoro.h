@@ -14,6 +14,8 @@ struct Config {
   uint32_t shortBreak = 300;  // seconds
   uint32_t longBreak = 900;   // seconds
   uint8_t rounds = 4;
+  bool autoBreak = true;  // a break starts by itself when its focus phase ends; otherwise it waits for START
+  bool autoFocus = true;  // the next focus starts by itself when a short break ends; otherwise it waits for START
 };
 
 struct State {

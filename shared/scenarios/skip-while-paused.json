@@ -4,7 +4,7 @@
   "steps": [
     { "at": 0, "event": "START", "expect": { "phase": "FOCUS", "running": true } },
     { "at": 1000, "event": "PAUSE", "expect": { "phase": "FOCUS", "running": false, "remainingMs": 2000 } },
-    { "at": 1000, "event": "SKIP", "expect": { "phase": "SHORT_BREAK", "running": false, "round": 1, "completed": 1, "remainingMs": 1000, "toggleLabel": "RESUME", "led": "green" } },
+    { "at": 1000, "event": "SKIP", "expect": { "phase": "SHORT_BREAK", "running": false, "round": 1, "completed": 1, "remainingMs": 1000, "toggleLabel": "START", "led": "green" } },
     { "at": 2000, "expect": { "phase": "SHORT_BREAK", "running": false, "remainingMs": 1000 } },
     { "at": 2000, "event": "START", "expect": { "phase": "SHORT_BREAK", "running": true, "remainingMs": 1000 } },
     { "at": 3000, "expect": { "phase": "FOCUS", "round": 2, "remainingMs": 3000 } }

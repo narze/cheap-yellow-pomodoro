@@ -16,6 +16,8 @@ export type Action =
   | 'LONG_DEC'
   | 'ROUNDS_INC'
   | 'ROUNDS_DEC'
+  | 'AUTO_BREAK_TOGGLE'
+  | 'AUTO_FOCUS_TOGGLE'
 
 export interface AppState {
   screen: Screen
@@ -29,6 +31,8 @@ export type AppView = View & {
   shortMin: number
   longMin: number
   roundsTotal: number
+  autoBreak: boolean
+  autoFocus: boolean
 }
 
 export function initialApp(config: Config): AppState {
@@ -65,6 +69,10 @@ function adjusted(config: Config, action: Action): Config {
       const step = action === 'ROUNDS_INC' ? 1 : -1
       return { ...config, rounds: clamp(config.rounds + step, 1, 8) }
     }
+    case 'AUTO_BREAK_TOGGLE':
+      return { ...config, autoBreak: !config.autoBreak }
+    case 'AUTO_FOCUS_TOGGLE':
+      return { ...config, autoFocus: !config.autoFocus }
     default:
       return config
   }
@@ -89,5 +97,7 @@ export function appView(app: AppState, now: number): AppView {
     shortMin: Math.round(app.config.short / 60),
     longMin: Math.round(app.config.long / 60),
     roundsTotal: app.config.rounds,
+    autoBreak: app.config.autoBreak,
+    autoFocus: app.config.autoFocus,
   }
 }

@@ -28,6 +28,8 @@ constexpr Rect kSkipRect{220, 190, 90, 40};
 constexpr Rect kGearRect{262, 2, 52, 28};
 constexpr Rect kBackRect{110, 190, 100, 40};
 constexpr Rect kStatsRect{6, 2, 52, 28};
+constexpr Rect kAutoBreakRect{104, 158, 100, 28};
+constexpr Rect kAutoFocusRect{212, 158, 98, 28};
 
 enum class Button : uint8_t {
   None,
@@ -45,6 +47,8 @@ enum class Button : uint8_t {
   LongInc,
   RoundsDec,
   RoundsInc,
+  AutoBreak,
+  AutoFocus,
 };
 
 Rect buttonRect(Button button);

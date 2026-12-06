@@ -48,6 +48,11 @@
     { id: 'skip', text: 'SKIP', onclick: () => send('SKIP') },
   ] as const
 
+  const autos = [
+    { id: 'auto-break', key: 'break', text: 'BREAK', action: 'AUTO_BREAK_TOGGLE', on: () => view.autoBreak },
+    { id: 'auto-focus', key: 'focus', text: 'FOCUS', action: 'AUTO_FOCUS_TOGGLE', on: () => view.autoFocus },
+  ] as const
+
   const rows = [
     { key: 'focus', title: 'Focus', value: () => `${view.focusMin} min` },
     { key: 'short', title: 'Short break', value: () => `${view.shortMin} min` },
@@ -72,6 +77,8 @@
   data-long-min={view.longMin}
   data-rounds-total={view.roundsTotal}
   data-pomodoros={view.pomodoros}
+  data-auto-break={view.autoBreak}
+  data-auto-focus={view.autoFocus}
   style:width="{layout.screen.w}px"
   style:height="{layout.screen.h}px"
   style:--accent={accent}
@@ -134,7 +141,7 @@
 
     {#each rows as row, i (row.key)}
       {@const pair = layout.adjust[row.key]}
-      <div class="row-title" style:top="{pair.minus.y}px" style:height="{pair.minus.h}px">{row.title}</div>
+      <div class="row-title" style:top="{pair.minus.y}px" style:height="{pair.minus.h}px" style:line-height="{pair.minus.h}px">{row.title}</div>
       <div
         class="row-value"
         data-testid="{row.key}-value"
@@ -142,6 +149,7 @@
         style:width="{pair.plus.x - pair.minus.x - pair.minus.w}px"
         style:top="{pair.minus.y}px"
         style:height="{pair.minus.h}px"
+        style:line-height="{pair.minus.h}px"
       >
         {row.value()}
       </div>
@@ -160,6 +168,24 @@
           {side === 'plus' ? '+' : '-'}
         </button>
       {/each}
+    {/each}
+
+    <div class="row-title" style:top="{layout.auto.break.y}px" style:height="{layout.auto.break.h}px" style:line-height="{layout.auto.break.h}px">Auto start</div>
+    {#each autos as a (a.id)}
+      {@const r = layout.auto[a.key]}
+      <button
+        type="button"
+        data-testid={a.id}
+        aria-pressed={a.on()}
+        class:off={!a.on()}
+        style:left="{r.x}px"
+        style:top="{r.y}px"
+        style:width="{r.w}px"
+        style:height="{r.h}px"
+        onclick={() => act(a.action)}
+      >
+        {a.text} {a.on() ? 'ON' : 'OFF'}
+      </button>
     {/each}
 
     <button
@@ -253,14 +279,15 @@
   .row-title {
     position: absolute;
     left: 16px;
-    line-height: 30px;
     font-size: 14px;
   }
   .row-value {
     position: absolute;
-    line-height: 30px;
     text-align: center;
     font-size: 14px;
+  }
+  button.off {
+    color: #9a9aa6;
   }
   .screen[data-led='off'] button[data-testid='toggle'] {
     color: #fff;

@@ -1,0 +1,76 @@
+{
+  "name": "with auto start focus off, the next focus waits for START",
+  "config": {
+    "focus": 3,
+    "short": 1,
+    "long": 2,
+    "rounds": 2,
+    "autoFocus": false
+  },
+  "steps": [
+    {
+      "at": 0,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "running": true
+      }
+    },
+    {
+      "at": 3000,
+      "expect": {
+        "phase": "SHORT_BREAK",
+        "running": true,
+        "remainingMs": 1000
+      }
+    },
+    {
+      "at": 4000,
+      "expect": {
+        "phase": "FOCUS",
+        "round": 2,
+        "running": false,
+        "remainingMs": 3000,
+        "totalMs": 3000,
+        "toggleLabel": "START",
+        "led": "red",
+        "completed": 1
+      }
+    },
+    {
+      "at": 6000,
+      "expect": {
+        "phase": "FOCUS",
+        "running": false,
+        "remainingMs": 3000
+      }
+    },
+    {
+      "at": 6000,
+      "event": "START",
+      "expect": {
+        "phase": "FOCUS",
+        "running": true,
+        "remainingMs": 3000
+      }
+    },
+    {
+      "at": 9000,
+      "expect": {
+        "phase": "LONG_BREAK",
+        "running": true,
+        "remainingMs": 2000,
+        "pomodoros": 2
+      }
+    },
+    {
+      "at": 11000,
+      "expect": {
+        "phase": "IDLE",
+        "running": false,
+        "round": 1,
+        "completed": 0
+      }
+    }
+  ]
+}

@@ -20,15 +20,22 @@ describe('config storage', () => {
 
   it('round-trips a saved config', () => {
     const store = fakeStore()
-    const config = { focus: 30 * 60, short: 4 * 60, long: 20 * 60, rounds: 3 }
+    const config = { focus: 30 * 60, short: 4 * 60, long: 20 * 60, rounds: 3, autoBreak: false, autoFocus: true }
     saveConfig(config, store)
     expect(loadConfig('', store)).toEqual(config)
   })
 
   it('URL params win over the stored config', () => {
     const store = fakeStore()
-    saveConfig({ focus: 3000, short: 300, long: 900, rounds: 4 }, store)
-    expect(loadConfig('?focus=3&short=1&long=2&rounds=2', store)).toEqual({ focus: 3, short: 1, long: 2, rounds: 2 })
+    saveConfig({ ...DEFAULT_CONFIG, focus: 3000 }, store)
+    expect(loadConfig('?focus=3&short=1&long=2&rounds=2', store)).toEqual({ ...DEFAULT_CONFIG, focus: 3, short: 1, long: 2, rounds: 2 })
+  })
+
+  it('a config saved before the auto start settings gets them switched on', () => {
+    const old = '{"focus":1800,"short":240,"long":1200,"rounds":3}'
+    expect(loadConfig('', fakeStore({ 'cyd-pomodoro-config': old }))).toEqual({
+      focus: 1800, short: 240, long: 1200, rounds: 3, autoBreak: true, autoFocus: true,
+    })
   })
 
   it('ignores corrupt stored data', () => {

@@ -17,6 +17,8 @@ enum class UiAction : uint8_t {
   LongDec,
   RoundsInc,
   RoundsDec,
+  AutoBreakToggle,
+  AutoFocusToggle,
 };
 
 UiAction uiActionFromName(const char* name);

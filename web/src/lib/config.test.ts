@@ -8,7 +8,13 @@ describe('parseConfig', () => {
   })
 
   it('reads all four values', () => {
-    expect(parseConfig('?focus=3&short=1&long=2&rounds=2')).toEqual({ focus: 3, short: 1, long: 2, rounds: 2 })
+    expect(parseConfig('?focus=3&short=1&long=2&rounds=2')).toEqual({ ...DEFAULT_CONFIG, focus: 3, short: 1, long: 2, rounds: 2 })
+  })
+
+  it('reads the auto start flags', () => {
+    expect(parseConfig('?autoBreak=0&autoFocus=false')).toMatchObject({ autoBreak: false, autoFocus: false })
+    expect(parseConfig('?autoBreak=1&autoFocus=true')).toMatchObject({ autoBreak: true, autoFocus: true })
+    expect(parseConfig('?autoBreak=maybe')).toMatchObject({ autoBreak: true })
   })
 
   it('ignores invalid values', () => {

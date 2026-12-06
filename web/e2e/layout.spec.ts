@@ -53,6 +53,31 @@ test('settings screen buttons match the shared layout', async ({ page }) => {
     await expectRect(page, `${key}-minus`, pair.minus)
     await expectRect(page, `${key}-plus`, pair.plus)
   }
+  await expectRect(page, 'auto-break', layout.auto.break)
+  await expectRect(page, 'auto-focus', layout.auto.focus)
+})
+
+test('the auto start buttons show their state and no row overlaps the BACK button', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('settings').click()
+  await expect(page.getByTestId('auto-break')).toHaveText('BREAK ON')
+  await expect(page.getByTestId('auto-focus')).toHaveText('FOCUS ON')
+  await page.getByTestId('auto-break').click()
+  await expect(page.getByTestId('auto-break')).toHaveText('BREAK OFF')
+  await expect(page.getByTestId('auto-focus')).toHaveText('FOCUS ON')
+  const lowest = layout.auto.break.y + layout.auto.break.h
+  expect(lowest).toBeLessThan(layout.back.y)
+})
+
+test('auto start settings are saved and survive a reload', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('settings').click()
+  await page.getByTestId('auto-focus').click()
+  await page.getByTestId('back').click()
+  await page.reload()
+  await page.getByTestId('settings').click()
+  await expect(page.getByTestId('auto-focus')).toHaveText('FOCUS OFF')
+  await expect(page.getByTestId('auto-break')).toHaveText('BREAK ON')
 })
 
 test('settings are saved and survive a reload', async ({ page }) => {

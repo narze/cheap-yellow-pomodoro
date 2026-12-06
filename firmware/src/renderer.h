@@ -33,4 +33,5 @@ class Renderer {
   int gearShown_ = -1;
   uint32_t statsKey_ = 0;  // checksum of the stats on screen
   uint8_t shown_[4] = {255, 255, 255, 255};  // settings values on screen
+  uint8_t autoShown_[2] = {255, 255};        // auto start switches on screen
 };

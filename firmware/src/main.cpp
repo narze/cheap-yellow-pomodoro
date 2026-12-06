@@ -96,6 +96,8 @@ Config loadConfig() {
   c.shortBreak = prefs.getUInt("short", defaults.shortBreak);
   c.longBreak = prefs.getUInt("long", defaults.longBreak);
   c.rounds = prefs.getUChar("rounds", defaults.rounds);
+  c.autoBreak = prefs.getBool("autobrk", defaults.autoBreak);
+  c.autoFocus = prefs.getBool("autofoc", defaults.autoFocus);
   return sanitized(c);  // never trust flash contents
 }
 
@@ -104,7 +106,10 @@ void saveConfig(const Config& c) {
   prefs.putUInt("short", c.shortBreak);
   prefs.putUInt("long", c.longBreak);
   prefs.putUChar("rounds", c.rounds);
-  Serial.printf("config saved: focus=%us short=%us long=%us rounds=%u\n", c.focus, c.shortBreak, c.longBreak, c.rounds);
+  prefs.putBool("autobrk", c.autoBreak);
+  prefs.putBool("autofoc", c.autoFocus);
+  Serial.printf("config saved: focus=%us short=%us long=%us rounds=%u autoBreak=%d autoFocus=%d\n", c.focus, c.shortBreak,
+                c.longBreak, c.rounds, c.autoBreak, c.autoFocus);
 }
 
 void loadStats() {
@@ -267,6 +272,8 @@ void loop() {
   const View view = app.view(now);
   if (view.phase != lastPhase || view.running != lastRunning) {
     Serial.printf("phase=%s running=%d time=%s\n", phaseName(view.phase), view.running, view.timeText);
+    // A phase that waits for START (auto start off) must be seen: wake a dimmed or dark screen.
+    if (view.phase != lastPhase && !view.running && view.phase != Phase::Idle) backlight.touch(now);
     lastPhase = view.phase;
     lastRunning = view.running;
   }

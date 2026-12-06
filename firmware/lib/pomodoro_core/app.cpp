@@ -4,15 +4,15 @@ namespace pomodoro {
 
 namespace {
 constexpr Rect kAdjust[4][2] = {
-    {{150, 40, 48, 30}, {262, 40, 48, 30}},
-    {{150, 76, 48, 30}, {262, 76, 48, 30}},
-    {{150, 112, 48, 30}, {262, 112, 48, 30}},
-    {{150, 148, 48, 30}, {262, 148, 48, 30}},
+    {{150, 30, 48, 28}, {262, 30, 48, 28}},
+    {{150, 62, 48, 28}, {262, 62, 48, 28}},
+    {{150, 94, 48, 28}, {262, 94, 48, 28}},
+    {{150, 126, 48, 28}, {262, 126, 48, 28}},
 };
 
 constexpr Button kSettingsButtons[] = {Button::Back,      Button::FocusDec,  Button::FocusInc, Button::ShortDec,
                                        Button::ShortInc,  Button::LongDec,   Button::LongInc,  Button::RoundsDec,
-                                       Button::RoundsInc};
+                                       Button::RoundsInc, Button::AutoBreak, Button::AutoFocus};
 constexpr Button kTimerButtons[] = {Button::Reset, Button::Toggle, Button::Skip, Button::Gear, Button::Stats};
 
 UiAction actionFor(Button b) {
@@ -28,12 +28,15 @@ UiAction actionFor(Button b) {
     case Button::LongInc: return UiAction::LongInc;
     case Button::RoundsDec: return UiAction::RoundsDec;
     case Button::RoundsInc: return UiAction::RoundsInc;
+    case Button::AutoBreak: return UiAction::AutoBreakToggle;
+    case Button::AutoFocus: return UiAction::AutoFocusToggle;
     default: return UiAction::None;
   }
 }
 
 bool sameConfig(const Config& a, const Config& b) {
-  return a.focus == b.focus && a.shortBreak == b.shortBreak && a.longBreak == b.longBreak && a.rounds == b.rounds;
+  return a.focus == b.focus && a.shortBreak == b.shortBreak && a.longBreak == b.longBreak && a.rounds == b.rounds &&
+         a.autoBreak == b.autoBreak && a.autoFocus == b.autoFocus;
 }
 }  // namespace
 
@@ -53,6 +56,8 @@ Rect buttonRect(Button button) {
     case Button::LongInc: return kAdjust[2][1];
     case Button::RoundsDec: return kAdjust[3][0];
     case Button::RoundsInc: return kAdjust[3][1];
+    case Button::AutoBreak: return kAutoBreakRect;
+    case Button::AutoFocus: return kAutoFocusRect;
     default: return Rect{0, 0, 0, 0};
   }
 }

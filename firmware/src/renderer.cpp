@@ -116,8 +116,24 @@ void Renderer::renderSettings(const View& view) {
       drawButton(row, "-", kButtonEdge, TFT_WHITE, 4);
       drawButton(buttonRect(kPlus[i]), "+", kButtonEdge, TFT_WHITE, 4);
     }
+    tft.setTextColor(TFT_WHITE, kBlack);
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString("Auto start", 16, kAutoBreakRect.y + kAutoBreakRect.h / 2, 2);
     drawButton(kBackRect, "BACK", tft.color565(255, 255, 255), TFT_WHITE, 2);
     for (uint8_t& v : shown_) v = 255;
+    autoShown_[0] = autoShown_[1] = 255;
+  }
+
+  // The two auto start switches: green border and ON, or grey border and OFF.
+  const bool autos[2] = {view.autoBreak, view.autoFocus};
+  for (int i = 0; i < 2; i++) {
+    if (autoShown_[i] == static_cast<uint8_t>(autos[i])) continue;
+    const char* name = i == 0 ? "BREAK" : "FOCUS";
+    char text[12];
+    snprintf(text, sizeof(text), "%s %s", name, autos[i] ? "ON" : "OFF");
+    drawButton(i == 0 ? kAutoBreakRect : kAutoFocusRect, text, autos[i] ? tft.color565(46, 204, 113) : kButtonEdge,
+               autos[i] ? static_cast<uint16_t>(TFT_WHITE) : kHint, 2);
+    autoShown_[i] = static_cast<uint8_t>(autos[i]);
   }
 
   static const Button kMinus[4] = {Button::FocusDec, Button::ShortDec, Button::LongDec, Button::RoundsDec};

@@ -18,6 +18,8 @@ export type Expect = Partial<{
   longMin: number
   roundsTotal: number
   pomodoros: number
+  autoBreak: boolean
+  autoFocus: boolean
 }>
 
 export interface Step {
@@ -29,7 +31,7 @@ export interface Step {
 
 export interface Scenario {
   name: string
-  config?: { focus: number; short: number; long: number; rounds: number }
+  config?: { focus: number; short: number; long: number; rounds: number; autoBreak?: boolean; autoFocus?: boolean }
   steps: Step[]
 }
 

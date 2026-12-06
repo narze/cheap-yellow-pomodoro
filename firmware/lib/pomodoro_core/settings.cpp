@@ -38,6 +38,7 @@ UiAction uiActionFromName(const char* name) {
       {"SHORT_INC", UiAction::ShortInc},    {"SHORT_DEC", UiAction::ShortDec},
       {"LONG_INC", UiAction::LongInc},      {"LONG_DEC", UiAction::LongDec},
       {"ROUNDS_INC", UiAction::RoundsInc},  {"ROUNDS_DEC", UiAction::RoundsDec},
+      {"AUTO_BREAK_TOGGLE", UiAction::AutoBreakToggle}, {"AUTO_FOCUS_TOGGLE", UiAction::AutoFocusToggle},
   };
   for (const Entry& e : kEntries) {
     if (!strcmp(name, e.name)) return e.action;
@@ -56,6 +57,8 @@ Config adjusted(const Config& config, UiAction action) {
     case UiAction::LongDec: c.longBreak = stepMinutes(c.longBreak, -kLongStep, kLongMin, kLongMax); break;
     case UiAction::RoundsInc: c.rounds = static_cast<uint8_t>(clampInt(c.rounds + 1, kRoundsMin, kRoundsMax)); break;
     case UiAction::RoundsDec: c.rounds = static_cast<uint8_t>(clampInt(c.rounds - 1, kRoundsMin, kRoundsMax)); break;
+    case UiAction::AutoBreakToggle: c.autoBreak = !c.autoBreak; break;
+    case UiAction::AutoFocusToggle: c.autoFocus = !c.autoFocus; break;
     default: break;
   }
   return c;

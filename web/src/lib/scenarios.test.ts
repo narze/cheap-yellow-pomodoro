@@ -11,7 +11,7 @@ describe('shared scenarios (app model + view)', () => {
 
   for (const { file, scenario } of all) {
     it(`${file}: ${scenario.name}`, () => {
-      let app = initialApp(scenario.config ?? DEFAULT_CONFIG)
+      let app = initialApp({ ...DEFAULT_CONFIG, ...scenario.config })
       scenario.steps.forEach((step, i) => {
         app = appEvent(app, 'TICK', step.at)
         if (step.event) app = appEvent(app, step.event, step.at)

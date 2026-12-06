@@ -1,0 +1,82 @@
+{
+  "name": "the two auto start settings toggle on the settings screen only",
+  "steps": [
+    {
+      "at": 0,
+      "expect": {
+        "autoBreak": true,
+        "autoFocus": true
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_BREAK_TOGGLE",
+      "expect": {
+        "screen": "timer",
+        "autoBreak": true
+      }
+    },
+    {
+      "at": 0,
+      "action": "SETTINGS",
+      "expect": {
+        "screen": "settings"
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_BREAK_TOGGLE",
+      "expect": {
+        "autoBreak": false,
+        "autoFocus": true
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_FOCUS_TOGGLE",
+      "expect": {
+        "autoBreak": false,
+        "autoFocus": false
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_BREAK_TOGGLE",
+      "expect": {
+        "autoBreak": true,
+        "autoFocus": false
+      }
+    },
+    {
+      "at": 0,
+      "action": "BACK",
+      "expect": {
+        "screen": "timer",
+        "autoBreak": true,
+        "autoFocus": false
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_FOCUS_TOGGLE",
+      "expect": {
+        "autoFocus": false
+      }
+    },
+    {
+      "at": 0,
+      "action": "SETTINGS",
+      "expect": {
+        "screen": "settings",
+        "autoFocus": false
+      }
+    },
+    {
+      "at": 0,
+      "action": "AUTO_FOCUS_TOGGLE",
+      "expect": {
+        "autoFocus": true
+      }
+    }
+  ]
+}

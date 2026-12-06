@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loadScenarios, type Expect } from '../tests/scenarios'
+import { loadScenarios, type Expect, type Scenario } from '../tests/scenarios'
 
 // Runs every shared scenario through the real UI with a fake clock.
 // The firmware runs the same files (firmware/test/test_e2e).
 
 const T0 = 1_700_000_000_000
 
-function query(config?: { focus: number; short: number; long: number; rounds: number }): string {
+function query(config?: Scenario['config']): string {
   if (!config) return ''
-  return `?focus=${config.focus}&short=${config.short}&long=${config.long}&rounds=${config.rounds}`
+  const auto = (name: string, v?: boolean) => (v === undefined ? '' : `&${name}=${v ? 1 : 0}`)
+  return `?focus=${config.focus}&short=${config.short}&long=${config.long}&rounds=${config.rounds}` +
+    auto('autoBreak', config.autoBreak) + auto('autoFocus', config.autoFocus)
 }
 
 const TEXT_IDS: Record<string, string> = { timeText: 'time', label: 'label', toggleLabel: 'toggle' }
@@ -24,6 +26,8 @@ const ACTION_IDS: Record<string, string> = {
   LONG_DEC: 'long-minus',
   ROUNDS_INC: 'rounds-plus',
   ROUNDS_DEC: 'rounds-minus',
+  AUTO_BREAK_TOGGLE: 'auto-break',
+  AUTO_FOCUS_TOGGLE: 'auto-focus',
 }
 
 // Reads one view field from the DOM. Text fields only exist on the timer screen.
@@ -44,6 +48,8 @@ async function readField(page: Page, key: keyof Expect): Promise<unknown> {
     case 'longMin': return Number(await attr('data-long-min'))
     case 'roundsTotal': return Number(await attr('data-rounds-total'))
     case 'pomodoros': return Number(await attr('data-pomodoros'))
+    case 'autoBreak': return (await attr('data-auto-break')) === 'true'
+    case 'autoFocus': return (await attr('data-auto-focus')) === 'true'
     default: return (await page.getByTestId(TEXT_IDS[key]).innerText()).trim()
   }
 }

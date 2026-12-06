@@ -59,9 +59,15 @@ State tick(State s, uint32_t now, const Config& config) {
     const Next next = nextPhase(s, config);
     if (s.phase == Phase::Focus) s.focusDone++;
     if (next.phase == Phase::Idle) return idle(s);
+    const bool autoStart = s.phase == Phase::Focus ? config.autoBreak : config.autoFocus;
     s.phase = next.phase;
     s.round = next.round;
-    s.endsAt += phaseMs(next.phase, config);  // carry the overshoot, no drift
+    if (autoStart) {
+      s.endsAt += phaseMs(next.phase, config);  // carry the overshoot, no drift
+    } else {
+      s.running = false;  // wait for START with the full duration
+      s.remaining = phaseMs(next.phase, config);
+    }
   }
   return s;
 }

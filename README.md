@@ -42,7 +42,7 @@ If taps land in the wrong place, change `kRawXMin/kRawXMax/kRawYMin/kRawYMax` in
 
 ## Phase 2 features
 
-- Settings screen (SET button, only in IDLE): focus, short break, long break, rounds. Saved on BACK (browser `localStorage` on the web, flash `Preferences` on the board).
+- Settings screen (SET button, only in IDLE): focus, short break, long break, rounds, and two switches: BREAK (a break starts by itself after focus) and FOCUS (the next focus starts by itself after a short break). When a switch is off, the next phase waits with its full time and a START button, and the screen wakes up. Saved on BACK (browser `localStorage` on the web, flash `Preferences` on the board).
 - Backlight follows the room light (LDR on pin 34), dims after 30 s without a touch, and turns off after 2 minutes if the timer is not running. A touch that wakes a dark screen does not press a button.
 - No tap sound: this board has no speaker.
 

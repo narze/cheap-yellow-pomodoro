@@ -25,6 +25,8 @@ Button buttonForAction(UiAction a) {
     case UiAction::LongInc: return Button::LongInc;
     case UiAction::RoundsDec: return Button::RoundsDec;
     case UiAction::RoundsInc: return Button::RoundsInc;
+    case UiAction::AutoBreakToggle: return Button::AutoBreak;
+    case UiAction::AutoFocusToggle: return Button::AutoFocus;
     default: return Button::None;
   }
 }
@@ -113,6 +115,12 @@ TEST_CASE("hit boxes match shared/layout.json") {
   checkRect(buttonRect(Button::Back), layout["back"].as<JsonObjectConst>());
   checkEdges(buttonRect(Button::Back), Button::Back, Screen::Settings, true);
   checkEdges(buttonRect(Button::Back), Button::Back, Screen::Stats, true);
+
+  INFO("auto start toggles");
+  checkRect(buttonRect(Button::AutoBreak), layout["auto"]["break"].as<JsonObjectConst>());
+  checkRect(buttonRect(Button::AutoFocus), layout["auto"]["focus"].as<JsonObjectConst>());
+  checkEdges(buttonRect(Button::AutoBreak), Button::AutoBreak, Screen::Settings, true);
+  checkEdges(buttonRect(Button::AutoFocus), Button::AutoFocus, Screen::Settings, true);
 
   struct Row { const char* key; Button minus; Button plus; };
   for (const Row& r : {Row{"focus", Button::FocusDec, Button::FocusInc}, Row{"short", Button::ShortDec, Button::ShortInc},

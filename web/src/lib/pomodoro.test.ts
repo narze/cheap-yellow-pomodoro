@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { initialState, reduce, type Config } from './pomodoro'
+import { DEFAULT_CONFIG, initialState, reduce, type Config } from './pomodoro'
 
-const cfg: Config = { focus: 3, short: 1, long: 2, rounds: 2 }
+const cfg: Config = { ...DEFAULT_CONFIG, focus: 3, short: 1, long: 2, rounds: 2 }
 
 describe('reduce', () => {
   it('starts IDLE and stopped', () => {
