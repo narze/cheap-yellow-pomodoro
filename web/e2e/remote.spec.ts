@@ -92,3 +92,43 @@ test('the layout fits a phone without sideways scrolling', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBe(0)
 })
+
+test('copies the board screen: ring, round dots and phase colors', async ({ page }) => {
+  const status = {
+    current: {
+      ...idle, phase: 'FOCUS', running: true, label: 'FOCUS', toggleLabel: 'PAUSE', timeText: '12:30',
+      remainingMs: 750000, totalMs: 1500000, round: 3, completed: 2,
+    } as Status,
+  }
+  await fakeBoard(page, [], status)
+  await page.goto('http://board.test/?k=t')
+  await expect(page.getByTestId('time')).toHaveText('12:30')
+
+  // Half of the ring is left: the dash is half of the circumference (2 * pi * 62).
+  const dash = await page.getByTestId('ring').getAttribute('stroke-dasharray')
+  expect(parseFloat(dash!.split(' ')[0])).toBeCloseTo(Math.PI * 62, 0)
+
+  // 4 dots, the first 2 filled (completed rounds).
+  await expect(page.locator('[data-testid="dots"] circle')).toHaveCount(4)
+  await expect(page.locator('[data-testid="dots"] circle.done')).toHaveCount(2)
+
+  // Focus is orange, like the board (255, 90, 54). The label uses the accent color.
+  const labelColor = await page.getByTestId('label').evaluate((el) => getComputedStyle(el).fill)
+  expect(labelColor).toBe('rgb(255, 90, 54)')
+
+  status.current = { ...status.current, phase: 'SHORT_BREAK', label: 'SHORT BREAK', timeText: '05:00', remainingMs: 300000, totalMs: 300000 }
+  await expect(page.getByTestId('label')).toHaveText('SHORT BREAK')
+  expect(await page.getByTestId('label').evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(46, 204, 113)')
+})
+
+test('the buttons use the board geometry from shared/layout.json', async ({ page }) => {
+  const layout = JSON.parse(readFileSync(fileURLToPath(new URL('../../shared/layout.json', import.meta.url)), 'utf8'))
+  await fakeBoard(page, [], { current: idle })
+  await page.goto('http://board.test/?k=t')
+  for (const name of ['reset', 'toggle', 'skip'] as const) {
+    const rect = page.getByTestId(name).locator('rect')
+    const want = layout.buttons[name]
+    expect([name, Number(await rect.getAttribute('x')), Number(await rect.getAttribute('y')), Number(await rect.getAttribute('width')), Number(await rect.getAttribute('height'))])
+      .toEqual([name, want.x, want.y, want.w, want.h])
+  }
+})
