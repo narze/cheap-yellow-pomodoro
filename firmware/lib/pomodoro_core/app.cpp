@@ -13,11 +13,12 @@ constexpr Rect kAdjust[4][2] = {
 constexpr Button kSettingsButtons[] = {Button::Back,      Button::FocusDec,  Button::FocusInc, Button::ShortDec,
                                        Button::ShortInc,  Button::LongDec,   Button::LongInc,  Button::RoundsDec,
                                        Button::RoundsInc};
-constexpr Button kTimerButtons[] = {Button::Reset, Button::Toggle, Button::Skip, Button::Gear};
+constexpr Button kTimerButtons[] = {Button::Reset, Button::Toggle, Button::Skip, Button::Gear, Button::Stats};
 
 UiAction actionFor(Button b) {
   switch (b) {
     case Button::Gear: return UiAction::OpenSettings;
+    case Button::Stats: return UiAction::OpenStats;
     case Button::Back: return UiAction::Back;
     case Button::FocusDec: return UiAction::FocusDec;
     case Button::FocusInc: return UiAction::FocusInc;
@@ -42,6 +43,7 @@ Rect buttonRect(Button button) {
     case Button::Toggle: return kToggleRect;
     case Button::Skip: return kSkipRect;
     case Button::Gear: return kGearRect;
+    case Button::Stats: return kStatsRect;
     case Button::Back: return kBackRect;
     case Button::FocusDec: return kAdjust[0][0];
     case Button::FocusInc: return kAdjust[0][1];
@@ -62,8 +64,9 @@ Button hitTest(int x, int y, Screen screen, bool idle) {
     }
     return Button::None;
   }
+  if (screen == Screen::Stats) return kBackRect.contains(x, y) ? Button::Back : Button::None;
   for (Button b : kTimerButtons) {
-    if (b == Button::Gear && !idle) continue;  // the gear is hidden while the timer is not IDLE
+    if ((b == Button::Gear || b == Button::Stats) && !idle) continue;  // hidden while the timer is not IDLE
     if (buttonRect(b).contains(x, y)) return b;
   }
   return Button::None;
@@ -88,6 +91,12 @@ void App::tick(uint32_t now) { handle(Event::Tick, now); }
 void App::handle(Event event, uint32_t now) {
   if (screen_ != Screen::Timer) return;
   state_ = reduce(state_, event, now, config_);
+  if (state_.focusDone != seenFocusDone_) {
+    const uint32_t added = state_.focusDone - seenFocusDone_;
+    seenFocusDone_ = state_.focusDone;
+    stats_.record(day_, static_cast<uint16_t>(added));
+    statsChanged_ = true;
+  }
 }
 
 void App::handle(UiAction action) {
@@ -95,10 +104,15 @@ void App::handle(UiAction action) {
     case UiAction::OpenSettings:
       if (screen_ == Screen::Timer && state_.phase == Phase::Idle) screen_ = Screen::Settings;
       break;
+    case UiAction::OpenStats:
+      if (screen_ == Screen::Timer && state_.phase == Phase::Idle) screen_ = Screen::Stats;
+      break;
     case UiAction::Back:
       if (screen_ == Screen::Settings) {
         screen_ = Screen::Timer;
         changed_ = !sameConfig(config_, saved_);
+      } else if (screen_ == Screen::Stats) {
+        screen_ = Screen::Timer;
       }
       break;
     case UiAction::None:
@@ -113,6 +127,12 @@ View App::view(uint32_t now) const {
   View v = buildView(state_, now, config_);
   v.screen = screen_;
   return v;
+}
+
+bool App::takeStatsChanged() {
+  if (!statsChanged_) return false;
+  statsChanged_ = false;
+  return true;
 }
 
 bool App::takeConfigChanged() {

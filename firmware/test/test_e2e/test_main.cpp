@@ -104,9 +104,15 @@ TEST_CASE("hit boxes match shared/layout.json") {
   checkRect(buttonRect(Button::Gear), layout["gear"].as<JsonObjectConst>());
   checkEdges(buttonRect(Button::Gear), Button::Gear, Screen::Timer, true);
 
+  INFO("stats");
+  checkRect(buttonRect(Button::Stats), layout["stats"].as<JsonObjectConst>());
+  checkEdges(buttonRect(Button::Stats), Button::Stats, Screen::Timer, true);
+  CHECK(hitTest(kStatsRect.x + 1, kStatsRect.y + 1, Screen::Timer, false) == Button::None);  // hidden while not IDLE
+
   INFO("back");
   checkRect(buttonRect(Button::Back), layout["back"].as<JsonObjectConst>());
   checkEdges(buttonRect(Button::Back), Button::Back, Screen::Settings, true);
+  checkEdges(buttonRect(Button::Back), Button::Back, Screen::Stats, true);
 
   struct Row { const char* key; Button minus; Button plus; };
   for (const Row& r : {Row{"focus", Button::FocusDec, Button::FocusInc}, Row{"short", Button::ShortDec, Button::ShortInc},
@@ -133,4 +139,22 @@ TEST_CASE("a tap outside every button does nothing") {
   CHECK(miss.action == UiAction::None);
   CHECK(app.onTouch(-5, 300, 0).event == Event::None);  // off screen
   CHECK(app.view(0).phase == Phase::Idle);
+}
+
+TEST_CASE("stats screen through taps") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(100);
+  app.tick(0);
+  Point p = buttonCenter(Button::Stats);
+  CHECK(app.onTouch(p.x, p.y, 0).action == UiAction::OpenStats);
+  CHECK(app.view(0).screen == Screen::Stats);
+  p = buttonCenter(Button::Back);
+  CHECK(app.onTouch(p.x, p.y, 0).action == UiAction::Back);
+  CHECK(app.view(0).screen == Screen::Timer);
+
+  // Run one full focus phase by taps and the clock, then see it in the stats.
+  p = buttonCenter(Button::Toggle);
+  CHECK(app.onTouch(p.x, p.y, 0).event == Event::Start);
+  app.tick(3000);
+  CHECK(app.stats().today(100) == 1);
 }

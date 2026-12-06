@@ -69,6 +69,7 @@ inline void checkExpect(const pomodoro::View& v, JsonObjectConst expect) {
     else if (key == "shortMin") CHECK(v.shortMin == kv.value().as<int>());
     else if (key == "longMin") CHECK(v.longMin == kv.value().as<int>());
     else if (key == "roundsTotal") CHECK(v.roundsTotal == kv.value().as<int>());
+    else if (key == "pomodoros") CHECK(v.pomodoros == kv.value().as<uint32_t>());
     else if (key == "led") CHECK(std::string(pomodoro::ledName(v.led)) == kv.value().as<std::string>());
     else FAIL("unknown expect key: " << key);
   }

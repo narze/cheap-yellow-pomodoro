@@ -7,6 +7,7 @@ namespace pomodoro {
 enum class UiAction : uint8_t {
   None,
   OpenSettings,
+  OpenStats,  // firmware only
   Back,
   FocusInc,
   FocusDec,

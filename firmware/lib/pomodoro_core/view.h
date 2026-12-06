@@ -5,7 +5,7 @@
 namespace pomodoro {
 
 enum class Led : uint8_t { Off, Red, Green };
-enum class Screen : uint8_t { Timer, Settings };
+enum class Screen : uint8_t { Timer, Settings, Stats };
 
 struct View {
   Phase phase;
@@ -18,6 +18,7 @@ struct View {
   const char* label;
   const char* toggleLabel;  // "START", "PAUSE" or "RESUME"
   Led led;
+  uint32_t pomodoros;  // focus phases that ended by themselves since boot
   Screen screen;      // set by App; buildView leaves it as Timer
   uint8_t focusMin;   // config, in minutes
   uint8_t shortMin;

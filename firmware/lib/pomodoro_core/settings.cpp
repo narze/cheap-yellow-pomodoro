@@ -33,6 +33,7 @@ UiAction uiActionFromName(const char* name) {
   };
   static const Entry kEntries[] = {
       {"SETTINGS", UiAction::OpenSettings}, {"BACK", UiAction::Back},
+      {"STATS", UiAction::OpenStats},
       {"FOCUS_INC", UiAction::FocusInc},    {"FOCUS_DEC", UiAction::FocusDec},
       {"SHORT_INC", UiAction::ShortInc},    {"SHORT_DEC", UiAction::ShortDec},
       {"LONG_INC", UiAction::LongInc},      {"LONG_DEC", UiAction::LongDec},

@@ -22,6 +22,7 @@ struct State {
   uint8_t round = 1;
   uint32_t endsAt = 0;     // valid while running
   uint32_t remaining = 0;  // valid while paused
+  uint32_t focusDone = 0;  // focus phases that ended by themselves; survives RESET and the end of the cycle
 };
 
 State initialState();

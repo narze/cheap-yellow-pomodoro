@@ -3,6 +3,7 @@
 // The Arduino shell feeds taps and millis() in, draws the View, and saves the config when asked.
 // Screen geometry mirrors shared/layout.json (a test checks this).
 #include "settings.h"
+#include "stats.h"
 #include "view.h"
 
 namespace pomodoro {
@@ -24,6 +25,7 @@ constexpr Rect kToggleRect{110, 190, 100, 40};
 constexpr Rect kSkipRect{220, 190, 90, 40};
 constexpr Rect kGearRect{262, 2, 52, 28};
 constexpr Rect kBackRect{110, 190, 100, 40};
+constexpr Rect kStatsRect{6, 2, 52, 28};
 
 enum class Button : uint8_t {
   None,
@@ -31,6 +33,7 @@ enum class Button : uint8_t {
   Toggle,
   Skip,
   Gear,
+  Stats,
   Back,
   FocusDec,
   FocusInc,
@@ -66,6 +69,14 @@ class App {
   const Config& config() const { return config_; }
   Screen screen() const { return screen_; }
 
+  // Day number for the stats (see dayFromEpoch). The shell calls this when it knows the date.
+  void setDay(uint32_t day) { day_ = day; }
+  uint32_t day() const { return day_; }
+  const DailyStats& stats() const { return stats_; }
+  bool loadStats(const uint8_t* data, size_t len) { return stats_.fromBytes(data, len); }
+  // True once after a pomodoro was added to the stats. The shell then writes them to flash.
+  bool takeStatsChanged();
+
   // True once after BACK when the config differs from the last saved one. The shell then writes it to flash.
   bool takeConfigChanged();
 
@@ -73,6 +84,10 @@ class App {
   Config config_;
   Config saved_;
   bool changed_ = false;
+  bool statsChanged_ = false;
+  uint32_t day_ = 0;
+  uint32_t seenFocusDone_ = 0;
+  DailyStats stats_;
   Screen screen_ = Screen::Timer;
   State state_ = initialState();
 };

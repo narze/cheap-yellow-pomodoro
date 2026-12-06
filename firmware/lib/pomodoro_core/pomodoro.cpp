@@ -6,6 +6,15 @@ namespace pomodoro {
 
 State initialState() { return State{}; }
 
+namespace {
+// Back to IDLE and round 1, keeping the statistics counter.
+State idle(const State& s) {
+  State i = initialState();
+  i.focusDone = s.focusDone;
+  return i;
+}
+}  // namespace
+
 uint32_t phaseMs(Phase phase, const Config& config) {
   switch (phase) {
     case Phase::ShortBreak: return config.shortBreak * 1000u;
@@ -37,7 +46,8 @@ Next nextPhase(const State& s, const Config& config) {
 State tick(State s, uint32_t now, const Config& config) {
   while (s.running && reached(now, s.endsAt)) {
     const Next next = nextPhase(s, config);
-    if (next.phase == Phase::Idle) return initialState();
+    if (s.phase == Phase::Focus) s.focusDone++;
+    if (next.phase == Phase::Idle) return idle(s);
     s.phase = next.phase;
     s.round = next.round;
     s.endsAt += phaseMs(next.phase, config);  // carry the overshoot, no drift
@@ -48,7 +58,7 @@ State tick(State s, uint32_t now, const Config& config) {
 State skip(State s, uint32_t now, const Config& config) {
   if (s.phase == Phase::Idle) return s;
   const Next next = nextPhase(s, config);
-  if (next.phase == Phase::Idle) return initialState();
+  if (next.phase == Phase::Idle) return idle(s);
   s.phase = next.phase;
   s.round = next.round;
   const uint32_t ms = phaseMs(next.phase, config);
@@ -80,7 +90,7 @@ State reduce(const State& state, Event event, uint32_t now, const Config& config
       }
       return s;
     case Event::Reset:
-      return initialState();
+      return idle(s);
     case Event::Skip:
       return skip(s, now, config);
     case Event::Tick:

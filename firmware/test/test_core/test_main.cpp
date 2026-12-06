@@ -1,5 +1,7 @@
 // Firmware-only checks that the shared scenarios cannot express.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include <string.h>
+
 #include "doctest/doctest.h"
 #include "view.h"
 
@@ -273,4 +275,156 @@ TEST_CASE("Backlight timing works across the millis() wrap") {
   b.sampleLdr(300);
   CHECK(b.level(t + p.dimAfterMs - 1, true) == p.maxLevel);
   CHECK(b.level(t + p.dimAfterMs, true) == p.dimLevel);
+}
+
+#include "stats.h"
+
+TEST_CASE("focusDone counts only focus phases that end by themselves") {
+  State s = reduce(initialState(), Event::Start, 0, kCfg);
+  s = reduce(s, Event::Tick, 3000, kCfg);
+  CHECK(s.focusDone == 1u);
+  CHECK(reduce(s, Event::Reset, 3100, kCfg).focusDone == 1u);  // RESET keeps the count
+  s = reduce(s, Event::Tick, 9000, kCfg);                      // round 2 and the long break
+  CHECK(s.phase == Phase::Idle);
+  CHECK(s.focusDone == 2u);
+
+  State skipped = reduce(initialState(), Event::Start, 0, kCfg);
+  skipped = reduce(skipped, Event::Skip, 500, kCfg);
+  CHECK(skipped.focusDone == 0u);
+}
+
+TEST_CASE("DailyStats counts per day") {
+  DailyStats st;
+  CHECK(st.today(100) == 0);
+  st.record(100);
+  st.record(100);
+  st.record(101);
+  CHECK(st.today(100) == 2);
+  CHECK(st.today(101) == 1);
+  CHECK(st.today(102) == 0);
+}
+
+TEST_CASE("DailyStats week() lines up the last 7 days, oldest first, gaps are zero") {
+  DailyStats st;
+  st.record(95);
+  st.record(98, 3);
+  st.record(100, 2);
+  uint16_t w[DailyStats::kDays];
+  st.week(100, w);
+  // days 94, 95, 96, 97, 98, 99, 100
+  const uint16_t want[DailyStats::kDays] = {0, 1, 0, 0, 3, 0, 2};
+  for (int i = 0; i < DailyStats::kDays; i++) CHECK_MESSAGE(w[i] == want[i], "slot " << i);
+}
+
+TEST_CASE("DailyStats forgets days older than 7 distinct days") {
+  DailyStats st;
+  for (uint32_t d = 1; d <= 8; d++) st.record(d);
+  CHECK(st.today(1) == 0);  // evicted
+  CHECK(st.today(2) == 1);
+  CHECK(st.today(8) == 1);
+}
+
+TEST_CASE("DailyStats ignores a clock that jumps back") {
+  DailyStats st;
+  st.record(200);
+  st.record(150);  // the clock went back: count into the newest day
+  CHECK(st.today(200) == 2);
+  CHECK(st.today(150) == 0);
+}
+
+TEST_CASE("DailyStats saves to bytes and loads back") {
+  DailyStats a;
+  a.record(10, 4);
+  a.record(11, 2);
+  uint8_t blob[DailyStats::kBlobSize];
+  a.toBytes(blob);
+  DailyStats b;
+  CHECK(b.fromBytes(blob, sizeof(blob)));
+  CHECK(b.today(10) == 4);
+  CHECK(b.today(11) == 2);
+}
+
+TEST_CASE("DailyStats rejects bad blobs and keeps its data") {
+  DailyStats a;
+  a.record(10, 4);
+  uint8_t blob[DailyStats::kBlobSize];
+  a.toBytes(blob);
+
+  DailyStats b;
+  b.record(7, 1);
+  CHECK_FALSE(b.fromBytes(blob, sizeof(blob) - 1));  // wrong size
+  uint8_t bad[DailyStats::kBlobSize];
+  memcpy(bad, blob, sizeof(bad));
+  bad[0] ^= 0xFF;  // wrong magic
+  CHECK_FALSE(b.fromBytes(bad, sizeof(bad)));
+  memcpy(bad, blob, sizeof(bad));
+  bad[DailyStats::kBlobSize - 1] = 0xFF;  // absurd count
+  bad[DailyStats::kBlobSize - 2] = 0xFF;
+  CHECK_FALSE(b.fromBytes(bad, sizeof(bad)));
+  CHECK(b.today(7) == 1);
+  CHECK_FALSE(b.fromBytes(nullptr, 0));
+}
+
+TEST_CASE("dayFromEpoch uses the local time zone") {
+  CHECK(dayFromEpoch(0, 0) == 0u);
+  CHECK(dayFromEpoch(86399, 0) == 0u);
+  CHECK(dayFromEpoch(86400, 0) == 1u);
+  CHECK(dayFromEpoch(86400 - 1, 7 * 3600) == 1u);  // 06:59 UTC+7 ... next local day already
+  CHECK(dayFromEpoch(1700000000, 7 * 3600) == 19676u);
+  CHECK(dayFromEpoch(-5, 0) == 0u);  // before 1970: treated as unknown
+}
+
+TEST_CASE("weekdayFromDay: 0 is Monday") {
+  CHECK(weekdayFromDay(0) == 3);      // 1970-01-01 was a Thursday
+  CHECK(weekdayFromDay(19676) == 2);  // 2023-11-15 was a Wednesday
+  CHECK(weekdayFromDay(4) == 0);      // Monday
+}
+
+TEST_CASE("App records pomodoros into today's stats") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(100);
+  app.handle(Event::Start, 0);
+  app.tick(3000);
+  CHECK(app.stats().today(100) == 1);
+  CHECK(app.takeStatsChanged());
+  CHECK_FALSE(app.takeStatsChanged());
+
+  app.setDay(101);  // midnight passes
+  app.tick(4000);
+  app.tick(7000);  // second focus ends
+  CHECK(app.stats().today(101) == 1);
+  CHECK(app.stats().today(100) == 1);
+}
+
+TEST_CASE("App does not count a skipped focus phase") {
+  App app(Config{3, 1, 2, 2});
+  app.setDay(5);
+  app.handle(Event::Start, 0);
+  app.handle(Event::Skip, 500);
+  CHECK(app.stats().today(5) == 0);
+  CHECK_FALSE(app.takeStatsChanged());
+}
+
+TEST_CASE("App stats screen opens in IDLE and BACK returns without saving settings") {
+  App app;
+  app.handle(UiAction::OpenStats);
+  CHECK(app.screen() == Screen::Stats);
+  app.handle(UiAction::Back);
+  CHECK(app.screen() == Screen::Timer);
+  CHECK_FALSE(app.takeConfigChanged());
+
+  app.handle(Event::Start, 0);
+  app.handle(UiAction::OpenStats);
+  CHECK(app.screen() == Screen::Timer);  // not while the timer runs
+}
+
+TEST_CASE("App loads saved stats") {
+  DailyStats saved;
+  saved.record(42, 6);
+  uint8_t blob[DailyStats::kBlobSize];
+  saved.toBytes(blob);
+  App app;
+  CHECK(app.loadStats(blob, sizeof(blob)));
+  app.setDay(42);
+  CHECK(app.stats().today(42) == 6);
 }
