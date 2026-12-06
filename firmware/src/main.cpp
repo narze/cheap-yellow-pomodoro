@@ -5,7 +5,6 @@
 #include <XPT2046_Touchscreen.h>
 
 #include "app.h"
-#include "beeper.h"
 #include "renderer.h"
 #include "tap.h"
 
@@ -20,7 +19,6 @@ constexpr int kTouchMiso = 39;
 constexpr int kLedR = 4;  // active low
 constexpr int kLedG = 16;
 constexpr int kLedB = 17;
-constexpr int kSpeaker = 26;  // DAC pin; we drive it with a PWM square wave
 }  // namespace pins
 
 // Raw XPT2046 range for landscape (rotation 1). Calibrate from the "raw=" serial log if taps land off.
@@ -32,10 +30,6 @@ XPT2046_Touchscreen touch(pins::kTouchCs, pins::kTouchIrq);
 Renderer renderer;
 App app;
 TapDetector taps;
-Beeper beeper;
-uint16_t lastHz = 0;
-
-constexpr uint8_t kSpeakerChannel = 0;
 Phase lastPhase = Phase::Idle;
 bool lastRunning = false;
 bool wasPressed = false;  // logs raw coordinates once per touch, for calibration
@@ -44,13 +38,6 @@ void setLed(Led led) {
   digitalWrite(pins::kLedR, led == Led::Red ? LOW : HIGH);
   digitalWrite(pins::kLedG, led == Led::Green ? LOW : HIGH);
   digitalWrite(pins::kLedB, HIGH);
-}
-
-void updateSpeaker(uint32_t now) {
-  const uint16_t hz = beeper.frequency(now);
-  if (hz == lastHz) return;
-  lastHz = hz;
-  ledcWriteTone(kSpeakerChannel, hz);  // 0 Hz stops the tone
 }
 
 void setup() {
@@ -62,10 +49,6 @@ void setup() {
   pinMode(pins::kLedG, OUTPUT);
   pinMode(pins::kLedB, OUTPUT);
   setLed(Led::Off);
-
-  ledcSetup(kSpeakerChannel, 2000, 8);
-  ledcAttachPin(pins::kSpeaker, kSpeakerChannel);
-  ledcWriteTone(kSpeakerChannel, 0);
 
   touchSpi.begin(pins::kTouchClk, pins::kTouchMiso, pins::kTouchMosi, pins::kTouchCs);
   touch.begin(touchSpi);
@@ -93,7 +76,6 @@ void loop() {
   if (taps.update(pressed, x, y, now, tapX, tapY)) {
     const Event event = app.onTouch(tapX, tapY, now);
     Serial.printf("tap x=%d y=%d event=%d\n", tapX, tapY, static_cast<int>(event));
-    if (wantsClick(event)) beeper.play(kClickHz, kClickMs, now);
   }
 
   app.tick(now);
@@ -104,7 +86,6 @@ void loop() {
     lastRunning = view.running;
   }
   setLed(view.led);
-  updateSpeaker(now);
   renderer.render(view, app.config());
   delay(5);
 }
