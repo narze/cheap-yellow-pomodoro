@@ -12,6 +12,7 @@ export interface View {
   label: string
   toggleLabel: 'START' | 'PAUSE' | 'RESUME'
   led: 'off' | 'red' | 'green'
+  pomodoros: number
 }
 
 const LABELS: Record<Phase, string> = {
@@ -55,6 +56,7 @@ export function buildView(state: State, now: number, config: Config): View {
     timeText: formatTime(remainingMs),
     label: LABELS[state.phase],
     toggleLabel: state.running ? 'PAUSE' : state.phase === 'IDLE' ? 'START' : 'RESUME',
+    pomodoros: state.focusDone,
     led: state.phase === 'IDLE' ? 'off' : state.phase === 'FOCUS' ? 'red' : 'green',
   }
 }

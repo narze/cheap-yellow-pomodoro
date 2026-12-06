@@ -17,6 +17,7 @@ export type Expect = Partial<{
   shortMin: number
   longMin: number
   roundsTotal: number
+  pomodoros: number
 }>
 
 export interface Step {

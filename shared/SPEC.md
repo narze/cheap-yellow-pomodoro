@@ -42,6 +42,7 @@ Every event first applies `TICK(now)`.
 | `completed`    | `IDLE`: 0. `FOCUS`: round - 1. `SHORT_BREAK`: round. `LONG_BREAK`: rounds. |
 | `toggleLabel`  | Running: `PAUSE`. `IDLE`: `START`. Paused: `RESUME`. |
 | `led`          | `IDLE`: `off`. `FOCUS`: `red`. Breaks: `green`. |
+| `pomodoros`    | Number of `FOCUS` phases that ended by themselves (timer expiry) since the app started. `SKIP` and `RESET` do not count, and `RESET` does not clear it. |
 
 The toggle button sends `START` when its label is `START` or `RESUME`, and `PAUSE` when its label is `PAUSE`.
 
@@ -62,6 +63,11 @@ A value stops at its limit (no error, no wrap). Timer events are no-ops on `sett
 The new config is used at once (the `IDLE` time text shows the new focus time).
 
 View fields for settings: `screen` (`timer` or `settings`), `focusMin`, `shortMin`, `longMin`, `roundsTotal`.
+
+## Statistics (firmware only)
+
+The firmware keeps the `pomodoros` count per day (7 days, in flash) and shows it on a stats screen (STATS button in `IDLE`).
+The web PoC has no stats screen. Only the `pomodoros` counter above is shared.
 
 ## Scenario files
 

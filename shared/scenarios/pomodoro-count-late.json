@@ -1,0 +1,33 @@
+{
+ "name": "a late tick counts every focus phase it crosses",
+ "config": {
+  "focus": 3,
+  "short": 1,
+  "long": 2,
+  "rounds": 2
+ },
+ "steps": [
+  {
+   "at": 0,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS"
+   }
+  },
+  {
+   "at": 8500,
+   "expect": {
+    "phase": "LONG_BREAK",
+    "pomodoros": 2
+   }
+  },
+  {
+   "at": 12000,
+   "expect": {
+    "phase": "IDLE",
+    "pomodoros": 2,
+    "completed": 0
+   }
+  }
+ ]
+}

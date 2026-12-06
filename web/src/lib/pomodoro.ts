@@ -19,12 +19,19 @@ export interface State {
   endsAt: number
   /** Valid while paused. */
   remaining: number
+  /** Focus phases that ended by themselves. Survives RESET and the end of the cycle. */
+  focusDone: number
 }
 
 export const DEFAULT_CONFIG: Config = { focus: 1500, short: 300, long: 900, rounds: 4 }
 
 export function initialState(): State {
-  return { phase: 'IDLE', running: false, round: 1, endsAt: 0, remaining: 0 }
+  return { phase: 'IDLE', running: false, round: 1, endsAt: 0, remaining: 0, focusDone: 0 }
+}
+
+// Back to IDLE and round 1, keeping the statistics counter.
+function idle(state: State): State {
+  return { ...initialState(), focusDone: state.focusDone }
 }
 
 export function phaseMs(phase: Phase, config: Config): number {
@@ -53,10 +60,11 @@ function tick(state: State, now: number, config: Config): State {
   let s = state
   while (s.running && now >= s.endsAt) {
     const next = nextPhase(s, config)
+    const focusDone = s.phase === 'FOCUS' ? s.focusDone + 1 : s.focusDone
     s =
       next.phase === 'IDLE'
-        ? initialState()
-        : { ...s, ...next, endsAt: s.endsAt + phaseMs(next.phase, config) }
+        ? idle(s)
+        : { ...s, ...next, focusDone, endsAt: s.endsAt + phaseMs(next.phase, config) }
   }
   return s
 }
@@ -64,7 +72,7 @@ function tick(state: State, now: number, config: Config): State {
 function skip(state: State, now: number, config: Config): State {
   if (state.phase === 'IDLE') return state
   const next = nextPhase(state, config)
-  if (next.phase === 'IDLE') return initialState()
+  if (next.phase === 'IDLE') return idle(state)
   const ms = phaseMs(next.phase, config)
   return state.running
     ? { ...state, ...next, endsAt: now + ms }
@@ -78,13 +86,20 @@ export function reduce(state: State, event: PomodoroEvent, now: number, config: 
       return s
     case 'START':
       if (s.phase === 'IDLE') {
-        return { phase: 'FOCUS', running: true, round: 1, endsAt: now + phaseMs('FOCUS', config), remaining: 0 }
+        return {
+          phase: 'FOCUS',
+          running: true,
+          round: 1,
+          endsAt: now + phaseMs('FOCUS', config),
+          remaining: 0,
+          focusDone: s.focusDone,
+        }
       }
       return s.running ? s : { ...s, running: true, endsAt: now + s.remaining }
     case 'PAUSE':
       return s.running ? { ...s, running: false, remaining: s.endsAt - now } : s
     case 'RESET':
-      return initialState()
+      return idle(s)
     case 'SKIP':
       return skip(s, now, config)
   }

@@ -71,6 +71,7 @@
   data-short-min={view.shortMin}
   data-long-min={view.longMin}
   data-rounds-total={view.roundsTotal}
+  data-pomodoros={view.pomodoros}
   style:width="{layout.screen.w}px"
   style:height="{layout.screen.h}px"
   style:--accent={accent}

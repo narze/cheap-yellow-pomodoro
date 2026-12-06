@@ -43,6 +43,7 @@ async function readField(page: Page, key: keyof Expect): Promise<unknown> {
     case 'shortMin': return Number(await attr('data-short-min'))
     case 'longMin': return Number(await attr('data-long-min'))
     case 'roundsTotal': return Number(await attr('data-rounds-total'))
+    case 'pomodoros': return Number(await attr('data-pomodoros'))
     default: return (await page.getByTestId(TEXT_IDS[key]).innerText()).trim()
   }
 }

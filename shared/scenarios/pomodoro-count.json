@@ -1,0 +1,100 @@
+{
+ "name": "only a focus phase that ends by itself counts as a pomodoro",
+ "config": {
+  "focus": 3,
+  "short": 1,
+  "long": 2,
+  "rounds": 2
+ },
+ "steps": [
+  {
+   "at": 0,
+   "expect": {
+    "pomodoros": 0
+   }
+  },
+  {
+   "at": 0,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS",
+    "pomodoros": 0
+   }
+  },
+  {
+   "at": 2750,
+   "expect": {
+    "pomodoros": 0
+   }
+  },
+  {
+   "at": 3000,
+   "expect": {
+    "phase": "SHORT_BREAK",
+    "pomodoros": 1
+   }
+  },
+  {
+   "at": 4000,
+   "expect": {
+    "phase": "FOCUS",
+    "round": 2,
+    "pomodoros": 1
+   }
+  },
+  {
+   "at": 4500,
+   "event": "SKIP",
+   "expect": {
+    "phase": "LONG_BREAK",
+    "pomodoros": 1
+   }
+  },
+  {
+   "at": 5000,
+   "event": "SKIP",
+   "expect": {
+    "phase": "IDLE",
+    "pomodoros": 1
+   }
+  },
+  {
+   "at": 5000,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS",
+    "round": 1,
+    "pomodoros": 1
+   }
+  },
+  {
+   "at": 8000,
+   "expect": {
+    "phase": "SHORT_BREAK",
+    "pomodoros": 2
+   }
+  },
+  {
+   "at": 8250,
+   "event": "RESET",
+   "expect": {
+    "phase": "IDLE",
+    "pomodoros": 2
+   }
+  },
+  {
+   "at": 9000,
+   "event": "START",
+   "expect": {
+    "phase": "FOCUS"
+   }
+  },
+  {
+   "at": 12000,
+   "expect": {
+    "phase": "SHORT_BREAK",
+    "pomodoros": 3
+   }
+  }
+ ]
+}

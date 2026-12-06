@@ -37,3 +37,20 @@ describe('reduce', () => {
     expect(s).toMatchObject({ phase: 'SHORT_BREAK', running: true, endsAt: 4000 })
   })
 })
+
+describe('focusDone', () => {
+  it('survives RESET and the end of the long break', () => {
+    let s = reduce(initialState(), 'START', 0, cfg)
+    s = reduce(s, 'TICK', 3000, cfg)
+    expect(s.focusDone).toBe(1)
+    expect(reduce(s, 'RESET', 3100, cfg).focusDone).toBe(1)
+    s = reduce(s, 'TICK', 3000 + 1000 + 3000 + 2000, cfg) // through round 2 and the long break
+    expect(s).toMatchObject({ phase: 'IDLE', focusDone: 2 })
+  })
+
+  it('does not count a skipped focus phase', () => {
+    let s = reduce(initialState(), 'START', 0, cfg)
+    s = reduce(s, 'SKIP', 500, cfg)
+    expect(s).toMatchObject({ phase: 'SHORT_BREAK', focusDone: 0 })
+  })
+})
